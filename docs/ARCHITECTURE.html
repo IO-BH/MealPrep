@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MealPrep Architecture</title><style>body{max-width:850px;margin:auto;padding:24px;font:16px/1.55 system-ui;background:#f4f7f0;color:#243128}main{background:#fff;padding:24px;border-radius:16px}h1,h2{color:#365f43}code,pre{background:#e7eee4;border-radius:5px}code{padding:2px 5px}pre{padding:12px;overflow:auto}a{color:#365f43}li{margin:.35rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd8cb;padding:6px 9px;text-align:left;vertical-align:top}.note{padding:12px;background:#e7eee4;border-left:4px solid #568465}</style></head><body><main>
+<h1>MealPrep Architecture</h1><p><a href="../index.html">Return to the app</a></p>
+
+<h2>Layout</h2>
+<pre>index.html              application shell
+manifest.webmanifest    install identity
+service-worker.js       offline support
+css/                    app.css (components) · themes.css (presets, tokens) · mobile.css (layout)
+js/
+  logic.js              pure rules: migration, requirements, packages, shopping, backups
+  state.js              the one live state object, load / save / commit
+  i18n.js               English and Spanish text, t() / tn() / tl()
+  dom.js                selectors, escaping, toast, sheets, confirm dialog
+  theme.js              preset and custom theme engine
+  ui.js                 rendering and event handling for every screen
+  main.js               boot, menu, backup UI, install, service worker registration
+tests/logic.test.mjs    unit tests for logic.js (run: node --test)
+docs/                   this file and the user help</pre>
+
+<h2>Dependency direction</h2>
+<p><code>logic.js</code> imports nothing. <code>i18n.js</code> imports nothing. <code>dom.js</code> → <code>i18n.js</code>. <code>state.js</code> → <code>logic.js</code>, <code>dom.js</code>, <code>i18n.js</code>. <code>theme.js</code> and <code>ui.js</code> → state, logic, dom, i18n. <code>main.js</code> → everything. There are no import cycles. All files are native ES modules, so there is no build step.</p>
+
+<h2>Rules that keep it maintainable</h2>
+<ol>
+<li><b>Each behavior exists once.</b> Nothing replaces or wraps another function at run time.</li>
+<li><b>Business rules live in <code>logic.js</code></b> as functions of the state object, and have unit tests. Examples: <code>requirementsFor</code> (used by both shopping and cooking), <code>upsertIngredient</code> (rename propagation, duplicate check), <code>applyCook</code>, <code>receivePurchases</code>, <code>choosePacks</code>, <code>parseBackup</code>.</li>
+<li><b>State changes go through <code>commit()</code></b> (save, then re-render all). For high-frequency edits such as pantry steppers, call <code>save()</code> and re-render only the affected view.</li>
+<li><b>Views are pure renderers</b> of state, with delegated event listeners attached once in <code>initUi()</code>.</li>
+<li><b>All visible text goes through <code>t()</code></b> or a <code>data-i18n</code> attribute. Add every key to both languages.</li>
+</ol>
+
+<h2>Data model</h2>
+<table><tr><th>Field</th><th>Shape</th></tr>
+<tr><td><code>ingredients[]</code></td><td><code>{id, item, type, parent, q, unit, stock, pkgs:[{label, qty}], notes}</code>. Names are unique ignoring case.</td></tr>
+<tr><td><code>plan[]</code>, <code>saved[]</code></td><td>Meals: <code>{id, name, custom, protein, carb, style, cold[], hot[], dressings[], servings, open, source, cooked}</code>. Saved recipes may also carry <code>favorite</code> and <code>defaultServings</code>. Meals refer to ingredients by name; <code>upsertIngredient</code> rewrites those references on rename.</td></tr>
+<tr><td><code>essentials[]</code></td><td><code>{id, ingredientId, name, qty, needed}</code>, a link to an ingredient.</td></tr>
+<tr><td><code>checks</code></td><td><code>{ingredientId: true}</code> for ticked shopping items.</td></tr>
+<tr><td><code>matrix</code></td><td><code>{Mon:{Lunch,Dinner,Snack}, …}</code> active meal slots.</td></tr>
+<tr><td><code>recent[]</code>, <code>theme</code>, <code>customTheme</code>, <code>lang</code></td><td>Recent recipe ids, theme name, custom colors, <code>en</code> or <code>es</code>.</td></tr></table>
+
+<h2>Calculations</h2>
+<ul><li>Needs = sum over uncooked meals with servings &gt; 0 of (ingredient amount × servings). Children of the chosen dressings and style (ingredients whose <code>parent</code> matches) are added the same way.</li>
+<li>Shopping rows = needs + enabled weekly defaults − pantry stock. Rows with nothing left to buy are hidden.</li>
+<li><code>choosePacks</code> searches package combinations for the least waste, then the fewest packages. Its work is capped so unusual sizes cannot freeze the UI.</li>
+<li>Cooking subtracts the needs of open meals from stock (never below zero) and marks those meals cooked. Receiving credits needed amount plus package leftover.</li></ul>
+
+<h2>Storage</h2>
+<table><tr><th>Key</th><th>Purpose</th></tr>
+<tr><td><code>mealprep.state</code></td><td>The saved state, written on every change.</td></tr>
+<tr><td><code>mealprep.state.unreadable</code></td><td>Raw copy of stored data that could not be parsed. Never overwritten silently.</td></tr>
+<tr><td>Older keys (<code>mealprep.v13</code> and earlier)</td><td>Read once if <code>mealprep.state</code> is absent, then migrated. They are never deleted or modified.</td></tr></table>
+<p><code>migrate()</code> accepts current, older and hand-edited data, never throws, and returns a complete valid state: unique ids and names, numeric fields coerced, checks converted from names to ids, essentials linked to ingredients.</p>
+
+<h2>Backup format</h2>
+<p>JSON envelope <code>{format: "MealPrep Planner backup", schemaVersion, exportedAt, data}</code>. <code>schemaVersion</code> identifies the data layout so older backups stay restorable; it is not an application release number. <code>parseBackup</code> also reads two older shapes. Restore previews first, then replaces state, and rolls back if rendering fails.</p>
+
+<h2>Offline strategy</h2>
+<p>The service worker pre-caches the shell and then serves every same-origin request network-first, falling back to the cache after four seconds or on failure. Because fresh files always win when online, publishing a change needs no cache-name bump. Activation deletes any cache whose name differs from the current one.</p>
+
+<h2>Deployment</h2>
+<p>Upload all files with their relative paths and serve over HTTPS. Locally: <code>python3 -m http.server</code> and open <code>http://localhost:8000</code> (localhost counts as a secure context). Adding a JavaScript file means adding it to <code>ASSETS</code> in <code>service-worker.js</code>.</p>
+
+<h2>Testing</h2>
+<p><code>node --test</code> runs the unit tests with no dependencies. They cover requirements, cooking, renames, duplicate names, migration of malformed data, packages, essentials, recipes and backup round-trips.</p>
+</main></body></html>

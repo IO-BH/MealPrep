@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#cd623c" id="themeMeta">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<title>Meal Prep &amp; Pantry Planner</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+
+<header class="mobileTop">
+  <button id="burger" class="burger" type="button" data-i18n-aria="menu.open" aria-label="Open menu">☰</button>
+  <strong id="topTitle" class="topTitle">Weekly Planner</strong>
+  <button id="quickLang" class="quickLang" type="button" data-i18n-aria="lang.change" aria-label="Change language">EN</button>
+</header>
+
+<div id="menuBack" class="menuBack hide"></div>
+<aside id="menu" class="menu hide" aria-label="Application menu">
+  <div class="menuHead">
+    <div><b data-i18n="app.name">Meal Prep Planner</b><div class="meta" data-i18n="app.tagline">Offline · saved on this device</div></div>
+    <button id="menuClose" type="button" data-i18n-aria="menu.close" aria-label="Close menu">×</button>
+  </div>
+  <button id="themeMenuBtn" type="button">🎨 <span data-i18n="menu.theme">Theme</span></button>
+  <button id="languageMenuBtn" type="button">🌐 <span data-i18n="menu.language">Language: English</span></button>
+  <div class="themeTitle" data-i18n="menu.dataTitle">Data and backups</div>
+  <button id="restoreBtn" type="button" data-i18n="menu.restore">Restore data from backup</button>
+  <input id="imp" class="hide" type="file" accept=".json,application/json">
+  <button id="exp" type="button" data-i18n="menu.download">Download data backup</button>
+  <button id="downloadUnreadable" class="hide" type="button" data-i18n="menu.downloadUnreadable">Download unreadable data</button>
+  <button id="installBtn" class="hide" type="button" data-i18n="menu.install">Install app</button>
+  <button id="helpBtn" type="button" data-i18n="menu.help">Help &amp; documentation</button>
+  <div class="menuSpacer"></div>
+  <div class="danger">
+    <button id="reset" type="button" data-i18n="menu.clearWeek">Clear this week’s meal plan…</button>
+    <button id="wipe" type="button" data-i18n="menu.wipeData">Delete all ingredients and pantry data…</button>
+  </div>
+</aside>
+
+<main>
+  <section id="week" class="pane on">
+    <div class="card">
+      <div class="head"><h2 data-i18n="week.title">Weekly schedule</h2><button id="resetWeek" class="btn secondary" type="button" data-i18n="week.restore">Restore default schedule</button></div>
+      <p class="meta" data-i18n="week.help">Turn off meals for events or dining out. Active slots set the weekly target.</p>
+      <div id="weekGrid"></div>
+      <div id="weekTotal" class="divider"></div>
+    </div>
+  </section>
+
+  <section id="plan" class="pane">
+    <div class="card head"><h2 data-i18n="meals.title">Meals for this week</h2><button id="add" class="btn" type="button" data-i18n="meals.add">+ Meal</button></div>
+    <div id="meals"></div>
+  </section>
+
+  <section id="pantry" class="pane">
+    <div class="card">
+      <div class="head">
+        <h2 data-i18n="pantry.title">Pantry</h2>
+        <div class="row">
+          <button id="manageItems" class="btn secondary" type="button" data-i18n="pantry.manage">Ingredients</button>
+          <button id="cook" class="btn" type="button" data-i18n="pantry.cook">Cook meals and update pantry</button>
+        </div>
+      </div>
+      <input id="pantrySearch" class="search" style="margin:8px 0" data-i18n-placeholder="pantry.search" placeholder="Search pantry">
+      <div id="pantryList"></div>
+    </div>
+  </section>
+
+  <section id="shop" class="pane">
+    <div class="card">
+      <div class="head"><h2 data-i18n="shop.title">Shopping list</h2></div>
+      <div class="sortBar" id="shoppingSort">
+        <span data-i18n="sort.label">Sort:</span>
+        <button type="button" data-sort="category" class="on" data-i18n="sort.category">Category</button>
+        <button type="button" data-sort="name" data-i18n="sort.name">Name</button>
+        <button type="button" data-sort="status" data-i18n="sort.needed">Still needed</button>
+      </div>
+    </div>
+    <div id="shopping" class="card"></div>
+    <details class="card weeklyDefaults">
+      <summary data-i18n="shop.defaults">Weekly defaults</summary>
+      <div class="head weeklyDefaultsHead">
+        <p class="meta" data-i18n="shop.defaultsHelp">Recurring ingredients that join the main shopping list.</p>
+        <button id="addEssential" class="btn secondary" type="button" data-i18n="shop.addDefault">+ Weekly default</button>
+      </div>
+      <div id="essentials"></div>
+    </details>
+    <div class="card shoppingActions">
+      <button id="receive" class="btn" type="button" data-i18n="shop.receive">Add checked purchases to pantry</button>
+      <button id="copy" class="btn secondary" type="button" data-i18n="shop.copy">Copy shopping list</button>
+      <button id="uncheck" class="btn tertiary" type="button" data-i18n="shop.uncheck">Uncheck all</button>
+    </div>
+  </section>
+
+  <section id="ings" class="pane">
+    <div class="card">
+      <div class="head"><h2 data-i18n="ings.title">Ingredients</h2><button id="newIng" class="btn" type="button" data-i18n="ings.add">+ Ingredient</button></div>
+      <div class="row" style="margin:8px 0">
+        <input id="ingSearch" class="search" data-i18n-placeholder="ings.search" placeholder="Search ingredients">
+        <div id="ingredientTypeFilters" class="selectorGroup wide"></div>
+      </div>
+      <div class="sortBar" id="ingredientSort">
+        <span data-i18n="sort.label">Sort:</span>
+        <button type="button" data-sort="name" class="on" data-i18n="sort.name">Name</button>
+        <button type="button" data-sort="type" data-i18n="sort.type">Type</button>
+      </div>
+      <div id="ingList"></div>
+    </div>
+  </section>
+
+  <section id="help" class="pane">
+    <div class="card">
+      <div class="head"><h2 data-i18n="help.title">Help</h2><button id="backFromHelp" class="btn secondary" type="button" data-i18n="common.back">Back</button></div>
+      <h3 data-i18n="help.quickTitle">Quick start</h3>
+      <ol>
+        <li data-i18n="help.quick1">In Pantry, tap Ingredients and add what you buy and cook with, including package sizes.</li>
+        <li data-i18n="help.quick2">In Planner, switch off meals you will skip. Active slots set the weekly portion target.</li>
+        <li data-i18n="help.quick3">In Meals, add meals and choose ingredients and servings.</li>
+        <li data-i18n="help.quick4">In Shopping, review what is missing. Tick items as you buy them, then add them to the pantry.</li>
+        <li data-i18n="help.quick5">After cooking, tap Cook meals and update pantry.</li>
+      </ol>
+      <h3 data-i18n="help.installTitle">Install on Android</h3>
+      <p data-i18n="help.installText">Host this folder over HTTPS, open it in Chrome or Edge, then choose Install app. After the first successful load, the app works offline.</p>
+      <h3 data-i18n="help.dataTitle">Data and backups</h3>
+      <p data-i18n="help.dataText">Data is stored locally in this browser. Download data backups regularly. Clearing browser storage can remove local data.</p>
+      <h3 data-i18n="help.colorsTitle">Colors</h3>
+      <p data-i18n="help.colorsText">Choose a built-in theme or select custom primary and secondary colors. The app derives readable surfaces, text, borders, and action colors.</p>
+      <p><a href="docs/HELP.html" data-i18n="help.fullHelp">Open the complete help file</a> · <a href="docs/ARCHITECTURE.html" data-i18n="help.techDocs">Open technical documentation</a></p>
+    </div>
+  </section>
+</main>
+
+<nav class="bottomNav" aria-label="Primary navigation">
+  <button class="navBtn on" type="button" data-target="week"><span class="navIcon">📅</span><span class="navLabel" data-i18n="nav.planner">Planner</span></button>
+  <button class="navBtn" type="button" data-target="plan"><span class="navIcon">🥗</span><span class="navLabel" data-i18n="nav.meals">Meals</span></button>
+  <button class="navBtn" type="button" data-target="pantry"><span class="navIcon">🥫</span><span class="navLabel" data-i18n="nav.pantry">Pantry</span></button>
+  <button class="navBtn" type="button" data-target="shop"><span class="navIcon">🛒</span><span class="navLabel" data-i18n="nav.shopping">Shopping</span></button>
+</nav>
+
+<div id="essentialSheet" class="back hide">
+  <div class="sheet compactSheet">
+    <div class="head"><h3 data-i18n="essential.title">Add weekly default</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div class="field" style="margin-top:12px"><label for="essentialName" data-i18n="essential.nameLabel">Item name</label><input id="essentialName" autocomplete="off" data-i18n-placeholder="essential.placeholder" placeholder="Example: Milk"></div>
+    <div class="actions"><button id="cancelEssential" class="btn secondary closeSheet" type="button" data-i18n="common.cancel">Cancel</button><button id="saveEssential" class="btn save" type="button" data-i18n="essential.save">Add to shopping list</button></div>
+  </div>
+</div>
+
+<div id="themeSheet" class="back hide">
+  <div class="sheet">
+    <div class="head"><h3 data-i18n="theme.title">Theme</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <p class="meta" data-i18n="theme.intro">Choose a preset or create a custom color scheme.</p>
+    <div class="themeBlock">
+      <div class="themeTitle" data-i18n="theme.presets">Preset themes</div>
+      <div class="themeGrid">
+        <button class="themeBtn" type="button" data-theme="sunset"><span class="swatch" style="background:#cd623c"></span><span data-i18n="theme.name.sunset">Sunset</span></button>
+        <button class="themeBtn" type="button" data-theme="espresso"><span class="swatch" style="background:#f2855c"></span><span data-i18n="theme.name.espresso">Espresso</span></button>
+        <button class="themeBtn" type="button" data-theme="sage"><span class="swatch" style="background:#568465"></span><span data-i18n="theme.name.sage">Sage</span></button>
+        <button class="themeBtn" type="button" data-theme="ocean"><span class="swatch" style="background:#297c9b"></span><span data-i18n="theme.name.ocean">Ocean</span></button>
+        <button class="themeBtn" type="button" data-theme="berry"><span class="swatch" style="background:#a94f76"></span><span data-i18n="theme.name.berry">Berry</span></button>
+        <button class="themeBtn" type="button" data-theme="slate"><span class="swatch" style="background:#6387b5"></span><span data-i18n="theme.name.slate">Slate</span></button>
+      </div>
+    </div>
+    <div class="themeBlock">
+      <div class="themeTitle" data-i18n="theme.custom">Custom theme</div>
+      <div class="customColors">
+        <label><span data-i18n="theme.main">Main color</span> <input id="customPrimary" type="color" value="#cd623c"></label>
+        <label><span data-i18n="theme.accent">Accent color</span> <input id="customSecondary" type="color" value="#f5dfcd"></label>
+      </div>
+      <div class="themeGrid">
+        <button id="customLight" type="button" data-i18n="theme.light">Use as light theme</button>
+        <button id="customDark" type="button" data-i18n="theme.dark">Use as dark theme</button>
+      </div>
+      <div id="themePreview" class="themePreview"><b data-i18n="theme.preview">Preview</b><span data-i18n="theme.readable">Readable text</span><button type="button" data-i18n="theme.example">Example button</button></div>
+      <details class="contrastDetails"><summary data-i18n="theme.accessibility">Accessibility details</summary><div id="contrastStatus" class="contrastStatus" aria-live="polite"></div></details>
+    </div>
+  </div>
+</div>
+
+<div id="addSheet" class="back hide">
+  <div class="sheet">
+    <div class="head"><h3 data-i18n="add.title">Add meal</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <button id="savedChoice" class="choice" type="button"><b data-i18n="add.saved">★ Choose a saved recipe</b><div class="meta" data-i18n="add.savedHelp">Add a favorite, recent, or matching recipe to this week</div></button>
+    <button id="scratch" class="choice" type="button"><b data-i18n="add.scratch">＋ Start from scratch</b><div class="meta" data-i18n="add.scratchHelp">Build a new meal for this week</div></button>
+  </div>
+</div>
+
+<div id="savedSheet" class="back hide">
+  <div class="sheet">
+    <div class="head"><h3 data-i18n="saved.title">Saved recipes</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <input id="savedSearch" class="search" data-i18n-placeholder="saved.search" placeholder="Search recipes or ingredients">
+    <div id="savedFilters" class="filters" style="margin:7px 0"></div>
+    <div id="have" class="toggles"></div>
+    <div id="savedList"></div>
+  </div>
+</div>
+
+<div id="ingSheet" class="back hide">
+  <div class="sheet">
+    <div class="head"><h3 id="ingTitle">Edit ingredient</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div id="ingForm" class="editor"></div>
+    <div class="actions"><button id="saveIng" class="btn save" type="button" data-i18n="ing.save">Save ingredient</button><button id="delIng" class="btn secondary" type="button" data-i18n="ing.delete">Delete…</button></div>
+  </div>
+</div>
+
+<dialog id="backupPreview">
+  <h3 data-i18n="backup.title">Restore this backup?</h3>
+  <p class="meta" data-i18n="backup.intro">Review the backup before replacing data on this device.</p>
+  <div id="backupSummary" class="card"></div>
+  <div class="actions" style="justify-content:flex-end"><button id="backupCancel" class="btn secondary" type="button" data-i18n="common.cancel">Cancel</button><button id="backupRestore" class="btn" type="button" data-i18n="backup.restoreBtn">Restore this backup</button></div>
+</dialog>
+
+<dialog id="confirm">
+  <h3 id="ct"></h3>
+  <p id="cx" class="meta" style="white-space:normal"></p>
+  <div class="actions" style="justify-content:flex-end"><button id="cc" class="btn secondary" type="button" data-i18n="common.cancel">Cancel</button><button id="cg" class="btn" type="button">Confirm</button></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<noscript><p style="padding:16px">This app needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

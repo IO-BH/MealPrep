@@ -1,0 +1,2697 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MealPrep Source Bundle</title>
+<style>body{max-width:1000px;margin:auto;padding:20px;font:15px/1.5 system-ui;background:#f4f7f0;color:#243128}pre{overflow:auto;padding:12px;background:#fff;border:1px solid #ccd8cb;border-radius:8px;font:12px/1.45 ui-monospace,monospace}summary{cursor:pointer;padding:6px 0;font-weight:700}.note{padding:10px;background:#e7eee4;border-left:4px solid #568465}</style></head><body>
+<header><h1>MealPrep Source Bundle</h1>
+<p><strong>Generated:</strong> 2026-10-26<br><strong>Text files:</strong> 19<br><strong>Binary assets:</strong> 4</p>
+<p class="note">Upload this single file when requesting future changes. Every section keeps the original relative path. The bundle excludes itself to avoid recursive embedding.</p>
+<button type="button" id="expand">Expand all files</button> <button type="button" id="collapse">Collapse all files</button></header>
+<section><h2>Release instructions</h2><ol>
+<li>Treat the path in each section heading as authoritative and keep the folder structure.</li>
+<li>Keep binary assets at the paths listed below unless replacement images are supplied.</li>
+<li>Run <code>node --test</code> and keep it passing. Add a key to both languages in <code>js/i18n.js</code> for any new text.</li>
+<li>Add any new JavaScript, CSS or doc file to <code>ASSETS</code> in <code>service-worker.js</code>. No cache name or version string needs changing.</li>
+<li>Record version numbers only in <code>README.md</code>.</li>
+<li>Regenerate this bundle last with <code>node tools/build-source-bundle.mjs</code>.</li></ol></section>
+<section><h2>Binary asset inventory</h2><ul><li><code>icons/icon-192.png</code> · 59378 bytes · SHA-256 <code>f469c0587d6ffe06084f50c44f524dcab1a1e52b6b19815d6e261a5aee05fb40</code></li><li><code>icons/icon-512.png</code> · 283982 bytes · SHA-256 <code>9b91e1d5a36f9350c7ddbc461506f79eb7876e6c4e065f7cdc66ceeae1dd6943</code></li><li><code>icons/icon-maskable-192.png</code> · 59378 bytes · SHA-256 <code>f469c0587d6ffe06084f50c44f524dcab1a1e52b6b19815d6e261a5aee05fb40</code></li><li><code>icons/icon-maskable-512.png</code> · 283982 bytes · SHA-256 <code>9b91e1d5a36f9350c7ddbc461506f79eb7876e6c4e065f7cdc66ceeae1dd6943</code></li></ul></section>
+<section><h2>Embedded text source</h2>
+<details><summary><code>README.md</code> · 7621 characters</summary><pre># Meal Prep &amp; Pantry Planner
+
+An offline-first, installable web app for planning weekly meals, tracking pantry stock, and generating a shopping list that accounts for package sizes. It runs entirely in the browser. There is no server, account, or build step, and data stays on the device.
+
+## What it does
+
+- **Planner**: choose which meal slots are active each week.
+- **Meals**: build meals from ingredients, set servings, save and reuse recipes.
+- **Pantry**: track stock per ingredient with package-size-aware steppers.
+- **Shopping**: needs minus stock, grouped by category, with the least-waste package combination and weekly defaults.
+- **Cooking**: one tap subtracts what the open meals used and marks them cooked.
+- **Backups**: export and restore with a preview; older backups still restore.
+- **Themes and language**: six presets plus a custom theme with automatic contrast; English and Spanish.
+
+## Structure
+
+```
+index.html              application shell
+manifest.webmanifest    install identity
+service-worker.js       offline support
+css/                    app.css, themes.css, mobile.css
+js/                     logic, state, i18n, dom, theme, ui, main (native ES modules)
+tests/                  unit tests for the pure logic
+docs/                   HELP.html (users), ARCHITECTURE.html (developers), MealPrep_SourceBundle.html
+tools/                  build-source-bundle.mjs
+icons/                  standard and maskable icons
+```
+
+See `docs/ARCHITECTURE.html` for module responsibilities, the data model and the conventions that keep the code maintainable.
+
+## Run locally
+
+```
+python3 -m http.server 8000
+```
+
+Open &lt;http://localhost:8000&gt;. The app uses ES modules and a service worker, so it must be served over HTTP(S). Opening `index.html` directly from the file system does not work.
+
+## Test
+
+```
+node --test
+```
+
+Requires Node 18 or newer and has no dependencies.
+
+## Deploy
+
+Upload every file with its relative path to any static host that serves HTTPS, then open the URL and choose **Install app**. Files are fetched network-first, so a new deployment reaches users on their next online visit. No cache name needs changing. If you add a JavaScript file, add it to `ASSETS` in `service-worker.js`.
+
+## Data and compatibility
+
+Data is stored in `localStorage` under `mealprep.state`. On first run the app reads the storage keys used by earlier releases (`mealprep.v13` and before), migrates the data, and leaves the old keys untouched. Stored data that cannot be parsed is copied to `mealprep.state.unreadable` and can be downloaded from the menu.
+
+## Release checklist
+
+1. `node --test` passes.
+2. Exercise meal, ingredient, saved-recipe, pantry, shopping, cooking and backup flows.
+3. Check every built-in theme and a custom light and dark theme.
+4. Check at 320 px width in English and Spanish.
+5. Relaunch offline after one online visit.
+6. Record the release in the history below.
+7. Run `node tools/build-source-bundle.mjs` last. It writes `docs/MealPrep_SourceBundle.html`, a single upload-friendly page with every text source file, its path, and a checksum inventory of the icons.
+
+## Terminology and backup rules
+
+- Weekly-plan actions use "Remove from this week".
+- Reusable definitions are called "saved recipes".
+- Backup controls are "Download data backup" and "Restore data from backup".
+- Exported files are named `MealPrepPlanner_YYYY-MM-DD.json`.
+- Restoring validates and previews the file before replacing anything, accepts older backup shapes, and rolls back on failure.
+
+---
+
+## Release history
+
+Version numbers appear in this file only.
+
+### 8.0.0 (stable)
+
+First release with a modular codebase. The earlier layered scripts are replaced by seven native ES modules, with each behavior implemented once and the business rules in a pure, tested module.
+
+**Fixed**
+- Updates reaching installed copies: the service worker now serves network-first and no longer needs a cache-name change per release. Previously, existing installs kept stale scripts and mixed old and new files.
+- Cooking made the shopping list ask you to re-buy everything. Cooked meals are now marked and excluded from needs.
+- Renaming a dressing silently dropped its sub-ingredients from shopping and cooking. Renames now update meals, sub-ingredients and weekly defaults.
+- *Save as new recipe* and *Duplicate meal* failed. Both work, and updating a recipe keeps its favorite flag.
+- Corrupt stored data was overwritten on the next save. A raw copy is now kept and downloadable.
+- The shopping sort buttons scrambled the list. Category, Name and Still needed all work.
+- Duplicate ingredient names are rejected (case-insensitive); duplicates in older data are renamed on load.
+- Shopping ticks are tracked by ingredient, so renames no longer lose them.
+- A weekly-default quantity of 0 reverted to 1.
+- Removing a weekly default left an orphan ingredient and had no confirmation.
+- "Delete all ingredients" brought the weekly defaults' ingredients back.
+- Shopping and cooking used two different calculations; they now share one.
+- The Spanish toggle covered only part of the UI; all text and ingredient types are translated.
+- Restore-from-backup is now a keyboard-accessible button. Toasts are announced to screen readers.
+- Long help and dialog text was cut off on narrow screens.
+
+**Changed**
+- *Add checked purchases to pantry* credits the whole packages bought, including leftover, instead of only the amount needed.
+- *Cook meals and update pantry* marks meals as cooked. *Mark as not cooked* in a meal's menu reverses that (stock is not restored). *Distribute portions* applies to uncooked meals only.
+- *Recent* in saved recipes lists only recipes you actually used; adding a recipe to the week now counts as use.
+- New installs start with no ingredients or weekly defaults (earlier releases created milk, eggs and coffee).
+- Persistent storage is requested where the browser allows it, so the browser is less likely to evict saved data.
+- Backup files no longer include an application version; `schemaVersion` marks the data layout only.
+- Custom dark themes use readable warning and danger colors.
+- Removed the standalone changelog document; history lives here. The source bundle is now produced by `tools/build-source-bundle.mjs` instead of by hand.
+
+### 7.0.0 and earlier (summary)
+
+- **7**: Task-first workflows. Pantry became the inventory workspace with search and inline stock steppers. Weekly defaults reference real ingredients and join the main shopping list, grouped by type. Compact servings stepper. The weekly schedule became a portion target that can be distributed across the week's meals. Clipboard copy verifies success and has a fallback.
+- **6**: Reliability fixes. Weekly essentials gained an in-app sheet to add, select and remove. Ingredient add, save and delete were bound explicitly, with delete controls in the list. Compact theme cards with swatches. Bottom navigation hides while editors and sheets are open.
+- **5**: Mobile experience. Theme controls moved to a bottom sheet and presets sync the custom colors. Monday to Sunday schedule with Lunch, Dinner and Snack. Touch-friendly selectors for protein, carb and style. Sorting controls, a one-column ingredient editor with any number of package sizes, an independently scrolling drawer, and English/Spanish for core workflows.
+- **4**: Clear language and portable backups. Plain-language actions with specific confirmations, weekly meals distinguished from saved recipes, a portable backup envelope with dated filenames, backup validation, preview and rollback, and a warning against deducting pantry stock twice.
+</pre></details>
+<details><summary><code>css/app.css</code> · 7241 characters</summary><pre>*{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}.top{position:fixed;z-index:30;inset:0 0 auto;height:52px;padding:6px;display:flex;gap:5px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}.burger{width:40px;flex:0 0 40px;border:0;border-radius:10px;background:var(--a);color:#fff;font-size:21px}.tabs{display:flex;gap:5px;flex:1;min-width:0}.tab{min-width:0;flex:1;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:.76rem;font-weight:800;overflow:hidden;text-overflow:ellipsis}.tab.on,.btn{background:var(--a);color:#fff;border-color:var(--a)}main{max-width:820px;margin:auto;padding:58px 8px 30px}.pane{display:none}.pane.on{display:block}.card{margin:7px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.head,.row{display:flex;gap:7px;align-items:center}.head{justify-content:space-between}.head h2{margin:0;font-size:1.05rem}.btn{border:0;border-radius:9px;padding:8px 10px;font-weight:800}.secondary{background:var(--soft);color:var(--ink)}.menu{position:fixed;z-index:40;top:49px;left:7px;width:min(270px,calc(100vw - 14px));padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 30px #0005}.menu button,.menu label{display:block;width:100%;border:1px solid transparent;border-radius:9px;padding:10px;background:transparent;color:var(--ink);text-align:left;font-weight:750;cursor:pointer;transition:background .12s,border-color .12s,transform .08s}.menu button:hover,.menu label:hover,.menu button:focus-visible,.menu label:focus-visible{background:var(--soft);border-color:var(--line);outline:none}.menu button:active,.menu label:active{background:var(--a);color:#fff;transform:scale(.985)}.menu .danger{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}.themeBlock{padding:7px 2px}.themeTitle{padding:2px 8px 6px;color:var(--muted);font-size:.7rem;font-weight:800;text-transform:uppercase}.themeGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.menu .themeBtn{display:flex;align-items:center;gap:7px;padding:8px}.themeBtn.on{background:var(--soft);border-color:var(--a)}.swatch{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);flex:none}.hide{display:none!important}.toast{position:fixed;z-index:60;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:999px;background:var(--ink);color:var(--bg);opacity:0;pointer-events:none}.toast.on{opacity:1}.meal{padding:0;overflow:hidden}.summary{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px;border:0;background:transparent;color:var(--ink);text-align:left}.summary strong,.summary small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.summary small{grid-column:1;color:var(--muted)}.body{padding:9px;border-top:1px solid var(--line);position:relative}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.field label{display:block;margin-bottom:3px;color:var(--muted);font-size:.72rem;font-weight:800}.field input,.field select,.field textarea,.search{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}.wide{grid-column:1/-1}.serves,.toggles,.filters{display:flex;flex-wrap:wrap;gap:4px}.serve{width:27px;height:27px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font-size:.72rem;font-weight:800}.serve.on,.toggle.on,.chip.on{background:var(--a);color:#fff;border-color:var(--a)}.toggle,.chip{border:1px solid var(--line);border-radius:999px;padding:7px 9px;background:var(--card);color:var(--ink);font-size:.76rem;font-weight:750}.actions{display:flex;gap:6px;margin-top:9px}.actions .save{flex:1}.more{position:absolute;right:8px;bottom:44px;width:180px;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--card);box-shadow:0 8px 20px #0004}.more button{display:block;width:100%;padding:8px;border:0;background:transparent;color:var(--ink);text-align:left}.back{position:fixed;z-index:50;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0008}.sheet{width:min(680px,100%);max-height:86vh;overflow:auto;padding:12px 10px calc(14px + env(safe-area-inset-bottom));border-radius:17px 17px 0 0;background:var(--bg)}.choice{width:100%;margin:5px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-align:left}.listrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 2px;border-bottom:1px solid var(--line)}.meta{color:var(--muted);font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shop{display:grid;grid-template-columns:24px 1fr;gap:2px 7px;padding:7px 2px;border-bottom:1px solid var(--line)}.shop.done{opacity:.48}.shop.done strong{text-decoration:line-through}.shop small{color:var(--muted)}.divider{padding:10px 0 2px;color:var(--muted);font-size:.7rem;font-weight:800;text-transform:uppercase}.editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.pkg{grid-column:1/-1;padding:8px;border:1px solid var(--line);border-radius:10px}.pkg h4{margin:0 0 6px;color:var(--muted);font-size:.72rem}.pkggrid{display:grid;grid-template-columns:.65fr 1fr;gap:6px}.favorite{border:0;background:transparent;color:var(--a);font-size:1.1rem}.empty{text-align:center;color:var(--muted);padding:25px}dialog{width:min(420px,calc(100% - 20px));border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0008}@media(max-width:470px){main{padding-left:0;padding-right:0}.card{border-left:0;border-right:0;border-radius:0}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.tab{font-size:.7rem}.editor{padding:0 2px}.sheet{max-width:100vw}}@media(max-width:340px){.tab{font-size:0}.tab[data-p=plan]:after{content:'Plan';font-size:.68rem}.tab[data-p=shop]:after{content:'Shop';font-size:.68rem}.tab[data-p=ings]:after{content:'Items';font-size:.68rem}}
+
+/* Schedule and legacy list rows */
+.schedule{display:grid;grid-template-columns:72px repeat(3,1fr);gap:5px;align-items:center}.schedule&gt;*{min-width:0}.schedule .day{font-weight:800}.matrixBtn{border:1px solid var(--line);border-radius:8px;padding:8px 3px;background:var(--card);color:var(--ink);font-weight:800;font-size:.72rem}.matrixBtn.on{background:var(--a);color:#fff;border-color:var(--a)}.stockrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:9px 2px;border-bottom:1px solid var(--line)}.stocklow{color:var(--danger);font-weight:800}.pkgrow{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin:5px 0}.menuBack{position:fixed;z-index:35;inset:0;background:#0007}.langBtn{margin-top:5px}.essential{display:grid;grid-template-columns:24px 1fr auto;gap:7px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line)}
+
+/* Wrapping text inside cards and dialogs */
+p.meta,dialog .meta{white-space:normal}
+</pre></details>
+<details><summary><code>css/mobile.css</code> · 9742 characters</summary><pre>/* Mobile navigation and layout */
+.tabs{display:none!important}.mobileTop{position:fixed;z-index:30;inset:0 0 auto;height:52px;padding:7px 10px;display:grid;grid-template-columns:40px minmax(0,1fr) 42px;align-items:center;gap:8px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(9px);border-bottom:1px solid var(--line)}.topTitle{text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem}.quickLang{height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:850}.bottomNav{position:fixed;z-index:30;inset:auto 0 0;height:calc(62px + env(safe-area-inset-bottom));padding:4px 4px env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--card) 97%,transparent);backdrop-filter:blur(9px);border-top:1px solid var(--line)}.navBtn{min-width:0;border:0;border-radius:10px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:.68rem;font-weight:800}.navBtn.on{color:var(--a);background:var(--soft)}.navIcon{font-size:1.22rem;line-height:1.1}.navLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}main{max-width:820px;margin:auto;padding:59px 8px calc(76px + env(safe-area-inset-bottom))}.btn,.toggle,.chip,.choice,.matrixBtn{min-height:40px}.serve{min-width:34px;min-height:34px}.menu{top:0;left:0;height:100%;width:min(300px,84vw);border-radius:0 14px 14px 0;padding-top:18px}.menuBack{z-index:35}.toast{bottom:calc(76px + env(safe-area-inset-bottom))}.back{padding-bottom:calc(62px + env(safe-area-inset-bottom))}.sheet{max-height:82vh}.schedule{grid-template-columns:58px repeat(3,minmax(0,1fr))}.matrixBtn{padding:8px 2px;font-size:.68rem}.stockrow{grid-template-columns:1fr}.stockrow&gt;span:last-child{display:flex;gap:6px;flex-wrap:wrap}.card{margin:7px 0;padding:11px}.head{align-items:flex-start}.head&gt;.row{justify-content:flex-end;flex-wrap:wrap}@media(min-width:640px){main{padding-left:14px;padding-right:14px}.stockrow{grid-template-columns:minmax(0,1fr) auto}.card{border-radius:14px}.navLabel{font-size:.74rem}.schedule{grid-template-columns:90px repeat(3,1fr)}}
+.customColors{display:grid;grid-template-columns:1fr 1fr;gap:7px}.customColors label{display:grid;grid-template-columns:1fr 42px;align-items:center}.customColors input{width:40px;height:34px;padding:1px;border:1px solid var(--line);border-radius:7px}.themePreview{margin-top:7px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);display:grid;gap:5px}.themePreview span{color:var(--muted)}.themePreview button{padding:7px;border:0;border-radius:8px;background:var(--a);color:var(--btnText,#fff)}body.overlayOpen{overflow:hidden}
+/* Overlay and interaction rules */
+.menu{display:flex;flex-direction:column;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 10px calc(18px + env(safe-area-inset-bottom))}.menu.hide{display:none!important}.menuHead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.menuHead button{width:42px!important;min-height:42px;text-align:center!important;padding:6px!important;font-size:1.25rem}.menuSpacer{min-height:18px;flex:1}.menu .danger{margin-top:8px}.sheet{max-height:calc(100dvh - 54px);padding-bottom:calc(78px + env(safe-area-inset-bottom));overscroll-behavior:contain}.editor{grid-template-columns:1fr}.pkg{padding:10px}.pkgRow{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:7px;align-items:end;margin:8px 0}.pkgRow .field{margin:0}.pkgRow button{min-width:42px;min-height:42px}.selectorGroup{display:flex;flex-wrap:wrap;gap:6px}.selectorBtn{min-height:44px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;background:var(--card);color:var(--ink);font-weight:750}.selectorBtn.on{background:var(--a);color:var(--on-primary);border-color:var(--a)}.meal .field&gt;select.mobileConverted{display:none}.sortBar{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:6px 0;scrollbar-width:none}.sortBar::-webkit-scrollbar{display:none}.sortBar span{font-size:.75rem;color:var(--muted);font-weight:800}.sortBar button{white-space:nowrap;min-height:40px;border:1px solid var(--line);border-radius:999px;padding:7px 11px;background:var(--card);color:var(--ink);font-weight:750}.sortBar button.on{background:var(--a);color:var(--on-primary);border-color:var(--a)}.sortCard{padding-top:4px;padding-bottom:4px}.schedule{grid-template-columns:54px repeat(3,minmax(68px,1fr));overflow-x:auto}.schedule .matrixBtn{min-height:44px}.meal .grid{grid-template-columns:1fr}.meal .wide{grid-column:auto}.meal .toggles{gap:7px}.meal .toggle,.meal .serve{min-height:44px;padding:8px 12px}.meal .serve{min-width:44px}.themeBtn{min-height:44px}.contrastDetails{margin-top:8px}.contrastDetails summary{cursor:pointer;font-weight:800;padding:8px 0}.listrow{padding:11px 2px}.listrow .btn{min-height:44px}.shop{min-height:48px;align-items:center}@media(min-width:700px){.meal .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.meal .wide{grid-column:1/-1}.editor{grid-template-columns:repeat(2,minmax(0,1fr))}.editor .wide,.editor .pkg{grid-column:1/-1}}
+/* Overlay and interaction rules */
+body.themeOpen .bottomNav,body.editorOpen .bottomNav,body.essentialOpen .bottomNav{display:none}.compactSheet{max-height:none}.themeBlock{margin-top:14px}.themeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.themeGrid .themeBtn{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;min-height:50px;padding:10px 12px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--card)!important;color:var(--ink)!important;text-align:left!important}.themeGrid .themeBtn.on{border:2px solid var(--a)!important;background:var(--soft)!important;color:var(--on-secondary)!important}.swatch{display:inline-block!important;width:26px!important;height:26px!important;min-width:26px;border-radius:50%!important;border:2px solid var(--card)!important;box-shadow:0 0 0 1px var(--line)}.customColors{display:grid;grid-template-columns:1fr;gap:8px}.customColors label{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:800}.customColors input[type=color]{width:52px;height:36px;border:0;padding:0;background:transparent}.themePreview{border-radius:12px!important;padding:12px!important}.contrastDetails{border-top:1px solid var(--line);margin-top:10px}.ingredientActions{display:flex;gap:7px;align-items:center}.ingredientActions .removeIngredient{min-width:44px}.essentialRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}.essentialRow label{display:flex;gap:10px;align-items:center;min-height:44px}.essentialRow input{width:20px;height:20px}.essentialRow .removeEssential{min-width:44px;min-height:44px}.emptyCompact{padding:12px 4px;color:var(--muted)}@media(max-width:420px){.themeGrid{grid-template-columns:1fr}.pkgRow{grid-template-columns:1fr 88px auto}}
+/* Overlay and interaction rules */
+#pantry .head{display:grid;grid-template-columns:1fr;gap:10px}#pantry .head .row{display:grid;grid-template-columns:1fr 1fr;width:100%}#pantrySearch{width:100%}.pantryGroup,.shopGroup{padding:13px 2px 5px;color:var(--muted);font-size:.72rem;font-weight:900;text-transform:uppercase;letter-spacing:.04em}.pantryRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pantryName{display:grid;min-width:0}.pantryName small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stockStepper{display:grid;grid-template-columns:42px 74px 42px;gap:5px}.stockStepper button,.serveBtn{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--on-secondary);font-size:1.2rem;font-weight:900}.stockStepper input,.servingInput{min-width:0;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-weight:850}.serves{display:grid!important;grid-template-columns:44px 76px 44px auto;align-items:center;gap:6px;flex-wrap:nowrap!important}.servingHint{color:var(--muted);font-size:.78rem}.weeklyDefaults summary{cursor:pointer;font-weight:900;padding:4px 0}.weeklyDefaultsHead{margin-top:10px;align-items:center}.weeklyDefaultsHead .meta{white-space:normal;margin:0}.essentialRow{grid-template-columns:minmax(0,1fr) 70px 44px}.essentialRow label span{display:grid}.essentialRow small{color:var(--muted)}.essentialQty{width:70px;min-height:42px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}.shoppingActions{display:grid;gap:8px;margin-bottom:10px}.shoppingActions .btn{width:100%;min-height:46px}.btn.tertiary{background:transparent;color:var(--muted)!important;border:1px solid var(--line)}#weekTotal{display:flex;justify-content:space-between;align-items:center;gap:10px}#weekTotal&gt;div{display:grid;gap:2px}#weekTotal span{color:var(--muted);font-size:.74rem;text-transform:none;font-weight:500}#ings .row{display:grid!important;grid-template-columns:1fr;width:100%}#ingredientTypeFilters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#ingredientTypeFilters::-webkit-scrollbar{display:none}@media(max-width:420px){.pantryRow{grid-template-columns:1fr}.stockStepper{grid-template-columns:44px minmax(80px,1fr) 44px}#weekTotal{align-items:stretch;flex-direction:column}#weekTotal button{width:100%}}
+</pre></details>
+<details><summary><code>css/themes.css</code> · 2598 characters</summary><pre>:root{--bg:#fff8ef;--card:#fffdfa;--ink:#39271f;--muted:#80695d;--line:#ead4c3;--a:#cd623c;--soft:#f5dfcd;--danger:#aa3340}
+:root[data-theme='espresso']{--bg:#201510;--card:#302019;--ink:#fff1e7;--muted:#d1aa95;--line:#664536;--a:#f2855c;--soft:#4b3126}
+:root[data-theme='sage']{--bg:#f4f7f0;--card:#fcfff9;--ink:#243128;--muted:#66766b;--line:#ccd8cb;--a:#568465;--soft:#dfeadd;--danger:#a94545}
+:root[data-theme='ocean']{--bg:#f1f8fb;--card:#fbfeff;--ink:#17303c;--muted:#617985;--line:#cbdde5;--a:#297c9b;--soft:#dceef4;--danger:#ae3e4a}
+:root[data-theme='berry']{--bg:#fff5f8;--card:#fffafd;--ink:#3d2432;--muted:#816577;--line:#ead1dc;--a:#a94f76;--soft:#f3dce6;--danger:#a9333f}
+:root[data-theme='slate']{--bg:#161a20;--card:#232a33;--ink:#f1f5f8;--muted:#aab5c1;--line:#414b57;--a:#6387b5;--soft:#303a46;--danger:#cf5963}
+:root{--on-primary:#fff;--on-secondary:var(--ink);--on-danger:#fff;--on-success:#fff;--success:#2e7d32;--warning:#8a5a00;--warning-bg:#fff0c7;--focus:#005fcc;--disabled-bg:#d9ddd8;--disabled-text:#59615b}
+/* Contrast-safe semantic theme tokens */
+
+.btn,.tab.on,.serve.on,.toggle.on,.chip.on,.matrixBtn.on,.meal-toggle.on,.pill.on,.navBtn.on .navIcon{color:var(--on-primary)!important}.btn{background:var(--a);border-color:var(--a)}
+.btn.secondary,.secondary,.themeBtn.on,.navBtn.on{background:var(--soft);color:var(--on-secondary)!important;border-color:var(--line)}
+.btn.danger,.danger{background:var(--danger);color:var(--on-danger)!important}.active-green{background:var(--success)!important;color:var(--on-success)!important;border-color:var(--success)!important}
+button:disabled,input:disabled,select:disabled,textarea:disabled{background:var(--disabled-bg)!important;color:var(--disabled-text)!important;opacity:1;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.field input,.field select,.field textarea,.search{background:var(--card);color:var(--ink);border-color:var(--line)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}.stocklow{color:var(--danger)}
+.themePreview{color:var(--preview-text,var(--ink))}.themePreview span{color:var(--preview-muted,var(--muted))}.themePreview button{color:var(--preview-button-text,var(--on-primary))}
+.contrastStatus{margin-top:7px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:.76rem;line-height:1.45}.contrastStatus strong{display:block}.contrastPass{color:var(--success)}.contrastAdjusted{color:var(--warning)}
+</pre></details>
+<details><summary><code>docs/ARCHITECTURE.html</code> · 6996 characters</summary><pre>&lt;!doctype html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;MealPrep Architecture&lt;/title&gt;&lt;style&gt;body{max-width:850px;margin:auto;padding:24px;font:16px/1.55 system-ui;background:#f4f7f0;color:#243128}main{background:#fff;padding:24px;border-radius:16px}h1,h2{color:#365f43}code,pre{background:#e7eee4;border-radius:5px}code{padding:2px 5px}pre{padding:12px;overflow:auto}a{color:#365f43}li{margin:.35rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd8cb;padding:6px 9px;text-align:left;vertical-align:top}.note{padding:12px;background:#e7eee4;border-left:4px solid #568465}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;main&gt;
+&lt;h1&gt;MealPrep Architecture&lt;/h1&gt;&lt;p&gt;&lt;a href="../index.html"&gt;Return to the app&lt;/a&gt;&lt;/p&gt;
+
+&lt;h2&gt;Layout&lt;/h2&gt;
+&lt;pre&gt;index.html              application shell
+manifest.webmanifest    install identity
+service-worker.js       offline support
+css/                    app.css (components) · themes.css (presets, tokens) · mobile.css (layout)
+js/
+  logic.js              pure rules: migration, requirements, packages, shopping, backups
+  state.js              the one live state object, load / save / commit
+  i18n.js               English and Spanish text, t() / tn() / tl()
+  dom.js                selectors, escaping, toast, sheets, confirm dialog
+  theme.js              preset and custom theme engine
+  ui.js                 rendering and event handling for every screen
+  main.js               boot, menu, backup UI, install, service worker registration
+tests/logic.test.mjs    unit tests for logic.js (run: node --test)
+docs/                   this file and the user help&lt;/pre&gt;
+
+&lt;h2&gt;Dependency direction&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;logic.js&lt;/code&gt; imports nothing. &lt;code&gt;i18n.js&lt;/code&gt; imports nothing. &lt;code&gt;dom.js&lt;/code&gt; → &lt;code&gt;i18n.js&lt;/code&gt;. &lt;code&gt;state.js&lt;/code&gt; → &lt;code&gt;logic.js&lt;/code&gt;, &lt;code&gt;dom.js&lt;/code&gt;, &lt;code&gt;i18n.js&lt;/code&gt;. &lt;code&gt;theme.js&lt;/code&gt; and &lt;code&gt;ui.js&lt;/code&gt; → state, logic, dom, i18n. &lt;code&gt;main.js&lt;/code&gt; → everything. There are no import cycles. All files are native ES modules, so there is no build step.&lt;/p&gt;
+
+&lt;h2&gt;Rules that keep it maintainable&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;b&gt;Each behavior exists once.&lt;/b&gt; Nothing replaces or wraps another function at run time.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Business rules live in &lt;code&gt;logic.js&lt;/code&gt;&lt;/b&gt; as functions of the state object, and have unit tests. Examples: &lt;code&gt;requirementsFor&lt;/code&gt; (used by both shopping and cooking), &lt;code&gt;upsertIngredient&lt;/code&gt; (rename propagation, duplicate check), &lt;code&gt;applyCook&lt;/code&gt;, &lt;code&gt;receivePurchases&lt;/code&gt;, &lt;code&gt;choosePacks&lt;/code&gt;, &lt;code&gt;parseBackup&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;State changes go through &lt;code&gt;commit()&lt;/code&gt;&lt;/b&gt; (save, then re-render all). For high-frequency edits such as pantry steppers, call &lt;code&gt;save()&lt;/code&gt; and re-render only the affected view.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Views are pure renderers&lt;/b&gt; of state, with delegated event listeners attached once in &lt;code&gt;initUi()&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;All visible text goes through &lt;code&gt;t()&lt;/code&gt;&lt;/b&gt; or a &lt;code&gt;data-i18n&lt;/code&gt; attribute. Add every key to both languages.&lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;h2&gt;Data model&lt;/h2&gt;
+&lt;table&gt;&lt;tr&gt;&lt;th&gt;Field&lt;/th&gt;&lt;th&gt;Shape&lt;/th&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;ingredients[]&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;{id, item, type, parent, q, unit, stock, pkgs:[{label, qty}], notes}&lt;/code&gt;. Names are unique ignoring case.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;plan[]&lt;/code&gt;, &lt;code&gt;saved[]&lt;/code&gt;&lt;/td&gt;&lt;td&gt;Meals: &lt;code&gt;{id, name, custom, protein, carb, style, cold[], hot[], dressings[], servings, open, source, cooked}&lt;/code&gt;. Saved recipes may also carry &lt;code&gt;favorite&lt;/code&gt; and &lt;code&gt;defaultServings&lt;/code&gt;. Meals refer to ingredients by name; &lt;code&gt;upsertIngredient&lt;/code&gt; rewrites those references on rename.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;essentials[]&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;{id, ingredientId, name, qty, needed}&lt;/code&gt;, a link to an ingredient.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;checks&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;{ingredientId: true}&lt;/code&gt; for ticked shopping items.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;matrix&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;{Mon:{Lunch,Dinner,Snack}, …}&lt;/code&gt; active meal slots.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;recent[]&lt;/code&gt;, &lt;code&gt;theme&lt;/code&gt;, &lt;code&gt;customTheme&lt;/code&gt;, &lt;code&gt;lang&lt;/code&gt;&lt;/td&gt;&lt;td&gt;Recent recipe ids, theme name, custom colors, &lt;code&gt;en&lt;/code&gt; or &lt;code&gt;es&lt;/code&gt;.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+
+&lt;h2&gt;Calculations&lt;/h2&gt;
+&lt;ul&gt;&lt;li&gt;Needs = sum over uncooked meals with servings &amp;gt; 0 of (ingredient amount × servings). Children of the chosen dressings and style (ingredients whose &lt;code&gt;parent&lt;/code&gt; matches) are added the same way.&lt;/li&gt;
+&lt;li&gt;Shopping rows = needs + enabled weekly defaults − pantry stock. Rows with nothing left to buy are hidden.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;choosePacks&lt;/code&gt; searches package combinations for the least waste, then the fewest packages. Its work is capped so unusual sizes cannot freeze the UI.&lt;/li&gt;
+&lt;li&gt;Cooking subtracts the needs of open meals from stock (never below zero) and marks those meals cooked. Receiving credits needed amount plus package leftover.&lt;/li&gt;&lt;/ul&gt;
+
+&lt;h2&gt;Storage&lt;/h2&gt;
+&lt;table&gt;&lt;tr&gt;&lt;th&gt;Key&lt;/th&gt;&lt;th&gt;Purpose&lt;/th&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;mealprep.state&lt;/code&gt;&lt;/td&gt;&lt;td&gt;The saved state, written on every change.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;mealprep.state.unreadable&lt;/code&gt;&lt;/td&gt;&lt;td&gt;Raw copy of stored data that could not be parsed. Never overwritten silently.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Older keys (&lt;code&gt;mealprep.v13&lt;/code&gt; and earlier)&lt;/td&gt;&lt;td&gt;Read once if &lt;code&gt;mealprep.state&lt;/code&gt; is absent, then migrated. They are never deleted or modified.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;p&gt;&lt;code&gt;migrate()&lt;/code&gt; accepts current, older and hand-edited data, never throws, and returns a complete valid state: unique ids and names, numeric fields coerced, checks converted from names to ids, essentials linked to ingredients.&lt;/p&gt;
+
+&lt;h2&gt;Backup format&lt;/h2&gt;
+&lt;p&gt;JSON envelope &lt;code&gt;{format: "MealPrep Planner backup", schemaVersion, exportedAt, data}&lt;/code&gt;. &lt;code&gt;schemaVersion&lt;/code&gt; identifies the data layout so older backups stay restorable; it is not an application release number. &lt;code&gt;parseBackup&lt;/code&gt; also reads two older shapes. Restore previews first, then replaces state, and rolls back if rendering fails.&lt;/p&gt;
+
+&lt;h2&gt;Offline strategy&lt;/h2&gt;
+&lt;p&gt;The service worker pre-caches the shell and then serves every same-origin request network-first, falling back to the cache after four seconds or on failure. Because fresh files always win when online, publishing a change needs no cache-name bump. Activation deletes any cache whose name differs from the current one.&lt;/p&gt;
+
+&lt;h2&gt;Deployment&lt;/h2&gt;
+&lt;p&gt;Upload all files with their relative paths and serve over HTTPS. Locally: &lt;code&gt;python3 -m http.server&lt;/code&gt; and open &lt;code&gt;http://localhost:8000&lt;/code&gt; (localhost counts as a secure context). Adding a JavaScript file means adding it to &lt;code&gt;ASSETS&lt;/code&gt; in &lt;code&gt;service-worker.js&lt;/code&gt;.&lt;/p&gt;
+
+&lt;h2&gt;Testing&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;node --test&lt;/code&gt; runs the unit tests with no dependencies. They cover requirements, cooking, renames, duplicate names, migration of malformed data, packages, essentials, recipes and backup round-trips.&lt;/p&gt;
+&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;
+</pre></details>
+<details><summary><code>docs/HELP.html</code> · 4906 characters</summary><pre>&lt;!doctype html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;MealPrep Help&lt;/title&gt;&lt;style&gt;body{max-width:850px;margin:auto;padding:24px;font:16px/1.55 system-ui;background:#f4f7f0;color:#243128}main{background:#fff;padding:24px;border-radius:16px}h1,h2{color:#365f43}code,pre{background:#e7eee4;border-radius:5px}code{padding:2px 5px}pre{padding:12px;overflow:auto}a{color:#365f43}li{margin:.35rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd8cb;padding:6px 9px;text-align:left;vertical-align:top}.note{padding:12px;background:#e7eee4;border-left:4px solid #568465}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;main&gt;
+&lt;h1&gt;MealPrep Help&lt;/h1&gt;&lt;p&gt;&lt;a href="../index.html"&gt;Return to the app&lt;/a&gt;&lt;/p&gt;
+
+&lt;h2&gt;Getting started&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;b&gt;Pantry → Ingredients.&lt;/b&gt; Add what you buy and cook with. Each ingredient has a type, an amount per serving, a unit, and optional package sizes (for example a 500 g tray).&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Planner.&lt;/b&gt; Switch off the meal slots you will skip (events, dining out). The active slots set the weekly portion target.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Meals.&lt;/b&gt; Add meals. Choose a protein, carb, style, dressings and vegetables, and set servings. &lt;b&gt;Distribute portions&lt;/b&gt; on the Planner spreads the weekly target across your open meals.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Shopping.&lt;/b&gt; The list shows what the week needs minus what the pantry holds, with the package combination that wastes the least. Tick items as you buy them, then tap &lt;b&gt;Add checked purchases to pantry&lt;/b&gt;. Whole packages are credited, including any leftover.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Cook meals and update pantry&lt;/b&gt; (on the Pantry screen) subtracts what the open meals used and marks them &lt;i&gt;Cooked&lt;/i&gt;. Cooked meals no longer count toward shopping.&lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;h2&gt;Ingredient types&lt;/h2&gt;
+&lt;table&gt;&lt;tr&gt;&lt;th&gt;Type&lt;/th&gt;&lt;th&gt;Use&lt;/th&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Protein, Carb, Style&lt;/td&gt;&lt;td&gt;Chosen once per meal. A &lt;i&gt;Style&lt;/i&gt; can have sub-ingredients.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Hot Veggie, Cold Veggie, Hot and Cold Veggie&lt;/td&gt;&lt;td&gt;Toggled on a meal. "Hot and Cold" appears in both lists.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Dressing&lt;/td&gt;&lt;td&gt;Toggled on a meal. Its &lt;i&gt;Dressing Ingredients&lt;/i&gt; are added automatically.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Dressing Ingredient&lt;/td&gt;&lt;td&gt;Belongs to one dressing (the "Parent dressing"). Renaming the dressing keeps the link.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Weekly Essential&lt;/td&gt;&lt;td&gt;Created by Weekly defaults (for example milk). Not tied to a meal.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+
+&lt;h2&gt;Weekly defaults&lt;/h2&gt;
+&lt;p&gt;On Shopping, open &lt;b&gt;Weekly defaults&lt;/b&gt; to add recurring items. Tick the ones you need this week and set a quantity. Removing a default also removes its ingredient, unless you hold stock of it.&lt;/p&gt;
+
+&lt;h2&gt;Recipes&lt;/h2&gt;
+&lt;p&gt;In a meal, &lt;b&gt;Save as recipe&lt;/b&gt; stores it for reuse. &lt;b&gt;Update saved recipe&lt;/b&gt; overwrites the linked recipe. The ⋯ menu offers &lt;b&gt;Save as new recipe&lt;/b&gt;, &lt;b&gt;Duplicate meal&lt;/b&gt;, &lt;b&gt;Mark as not cooked&lt;/b&gt; and &lt;b&gt;Remove from this week&lt;/b&gt;.&lt;/p&gt;
+
+&lt;h2&gt;Names must be unique&lt;/h2&gt;
+&lt;p&gt;Ingredient names are matched without regard to capitals, so "Rice" and "rice" cannot both exist. If older data contained duplicates, the later ones were renamed, for example "rice (2)".&lt;/p&gt;
+
+&lt;h2&gt;Backups&lt;/h2&gt;
+&lt;ul&gt;&lt;li&gt;Open the menu and choose &lt;b&gt;Download data backup&lt;/b&gt; regularly.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Restore data from backup&lt;/b&gt; shows a summary first and replaces data only after you confirm. Invalid files are rejected without changing anything.&lt;/li&gt;
+&lt;li&gt;Data lives in this browser's storage. Clearing site data removes it.&lt;/li&gt;&lt;/ul&gt;
+&lt;p class="note"&gt;If the app ever reports that saved data could not be read, a raw copy is kept. Open the menu and choose &lt;b&gt;Download unreadable data&lt;/b&gt;.&lt;/p&gt;
+
+&lt;h2&gt;Install on Android&lt;/h2&gt;
+&lt;p&gt;Host the folder over HTTPS, open it in Chrome or Edge and choose &lt;b&gt;Install app&lt;/b&gt;. After the first successful load the app works offline. Opening &lt;code&gt;index.html&lt;/code&gt; straight from the file system does not work, because the app uses ES modules and a service worker.&lt;/p&gt;
+
+&lt;h2&gt;Updates&lt;/h2&gt;
+&lt;p&gt;When you are online the app always fetches the newest files and refreshes its offline copy. If a slow network takes longer than a few seconds, the offline copy is used. Your data is stored separately from the offline files and is not affected by updates.&lt;/p&gt;
+
+&lt;h2&gt;Colors and accessibility&lt;/h2&gt;
+&lt;p&gt;Pick a preset or create a custom light or dark theme from two colors. Text, borders and buttons are derived to stay readable, and the Accessibility details panel shows the contrast ratios.&lt;/p&gt;
+
+&lt;h2&gt;Troubleshooting&lt;/h2&gt;
+&lt;ul&gt;&lt;li&gt;&lt;b&gt;Install app is missing:&lt;/b&gt; check HTTPS, the manifest, the icons and the service worker in browser developer tools.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Something looks stale:&lt;/b&gt; close all app windows and reopen. As a last resort clear only the app's cache, never its site data, and export a backup first.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Menu stuck open:&lt;/b&gt; tap outside it, choose an action, or press Escape.&lt;/li&gt;&lt;/ul&gt;
+&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;
+</pre></details>
+<details><summary><code>index.html</code> · 14878 characters</summary><pre>&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"&gt;
+&lt;meta name="theme-color" content="#cd623c" id="themeMeta"&gt;
+&lt;meta name="mobile-web-app-capable" content="yes"&gt;
+&lt;meta name="apple-mobile-web-app-capable" content="yes"&gt;
+&lt;link rel="manifest" href="manifest.webmanifest"&gt;
+&lt;link rel="icon" href="icons/icon-192.png"&gt;
+&lt;title&gt;Meal Prep &amp;amp; Pantry Planner&lt;/title&gt;
+&lt;link rel="stylesheet" href="css/app.css"&gt;
+&lt;link rel="stylesheet" href="css/themes.css"&gt;
+&lt;link rel="stylesheet" href="css/mobile.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header class="mobileTop"&gt;
+  &lt;button id="burger" class="burger" type="button" data-i18n-aria="menu.open" aria-label="Open menu"&gt;☰&lt;/button&gt;
+  &lt;strong id="topTitle" class="topTitle"&gt;Weekly Planner&lt;/strong&gt;
+  &lt;button id="quickLang" class="quickLang" type="button" data-i18n-aria="lang.change" aria-label="Change language"&gt;EN&lt;/button&gt;
+&lt;/header&gt;
+
+&lt;div id="menuBack" class="menuBack hide"&gt;&lt;/div&gt;
+&lt;aside id="menu" class="menu hide" aria-label="Application menu"&gt;
+  &lt;div class="menuHead"&gt;
+    &lt;div&gt;&lt;b data-i18n="app.name"&gt;Meal Prep Planner&lt;/b&gt;&lt;div class="meta" data-i18n="app.tagline"&gt;Offline · saved on this device&lt;/div&gt;&lt;/div&gt;
+    &lt;button id="menuClose" type="button" data-i18n-aria="menu.close" aria-label="Close menu"&gt;×&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;button id="themeMenuBtn" type="button"&gt;🎨 &lt;span data-i18n="menu.theme"&gt;Theme&lt;/span&gt;&lt;/button&gt;
+  &lt;button id="languageMenuBtn" type="button"&gt;🌐 &lt;span data-i18n="menu.language"&gt;Language: English&lt;/span&gt;&lt;/button&gt;
+  &lt;div class="themeTitle" data-i18n="menu.dataTitle"&gt;Data and backups&lt;/div&gt;
+  &lt;button id="restoreBtn" type="button" data-i18n="menu.restore"&gt;Restore data from backup&lt;/button&gt;
+  &lt;input id="imp" class="hide" type="file" accept=".json,application/json"&gt;
+  &lt;button id="exp" type="button" data-i18n="menu.download"&gt;Download data backup&lt;/button&gt;
+  &lt;button id="downloadUnreadable" class="hide" type="button" data-i18n="menu.downloadUnreadable"&gt;Download unreadable data&lt;/button&gt;
+  &lt;button id="installBtn" class="hide" type="button" data-i18n="menu.install"&gt;Install app&lt;/button&gt;
+  &lt;button id="helpBtn" type="button" data-i18n="menu.help"&gt;Help &amp;amp; documentation&lt;/button&gt;
+  &lt;div class="menuSpacer"&gt;&lt;/div&gt;
+  &lt;div class="danger"&gt;
+    &lt;button id="reset" type="button" data-i18n="menu.clearWeek"&gt;Clear this week’s meal plan…&lt;/button&gt;
+    &lt;button id="wipe" type="button" data-i18n="menu.wipeData"&gt;Delete all ingredients and pantry data…&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/aside&gt;
+
+&lt;main&gt;
+  &lt;section id="week" class="pane on"&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="head"&gt;&lt;h2 data-i18n="week.title"&gt;Weekly schedule&lt;/h2&gt;&lt;button id="resetWeek" class="btn secondary" type="button" data-i18n="week.restore"&gt;Restore default schedule&lt;/button&gt;&lt;/div&gt;
+      &lt;p class="meta" data-i18n="week.help"&gt;Turn off meals for events or dining out. Active slots set the weekly target.&lt;/p&gt;
+      &lt;div id="weekGrid"&gt;&lt;/div&gt;
+      &lt;div id="weekTotal" class="divider"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section id="plan" class="pane"&gt;
+    &lt;div class="card head"&gt;&lt;h2 data-i18n="meals.title"&gt;Meals for this week&lt;/h2&gt;&lt;button id="add" class="btn" type="button" data-i18n="meals.add"&gt;+ Meal&lt;/button&gt;&lt;/div&gt;
+    &lt;div id="meals"&gt;&lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section id="pantry" class="pane"&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="head"&gt;
+        &lt;h2 data-i18n="pantry.title"&gt;Pantry&lt;/h2&gt;
+        &lt;div class="row"&gt;
+          &lt;button id="manageItems" class="btn secondary" type="button" data-i18n="pantry.manage"&gt;Ingredients&lt;/button&gt;
+          &lt;button id="cook" class="btn" type="button" data-i18n="pantry.cook"&gt;Cook meals and update pantry&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+      &lt;input id="pantrySearch" class="search" style="margin:8px 0" data-i18n-placeholder="pantry.search" placeholder="Search pantry"&gt;
+      &lt;div id="pantryList"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section id="shop" class="pane"&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="head"&gt;&lt;h2 data-i18n="shop.title"&gt;Shopping list&lt;/h2&gt;&lt;/div&gt;
+      &lt;div class="sortBar" id="shoppingSort"&gt;
+        &lt;span data-i18n="sort.label"&gt;Sort:&lt;/span&gt;
+        &lt;button type="button" data-sort="category" class="on" data-i18n="sort.category"&gt;Category&lt;/button&gt;
+        &lt;button type="button" data-sort="name" data-i18n="sort.name"&gt;Name&lt;/button&gt;
+        &lt;button type="button" data-sort="status" data-i18n="sort.needed"&gt;Still needed&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div id="shopping" class="card"&gt;&lt;/div&gt;
+    &lt;details class="card weeklyDefaults"&gt;
+      &lt;summary data-i18n="shop.defaults"&gt;Weekly defaults&lt;/summary&gt;
+      &lt;div class="head weeklyDefaultsHead"&gt;
+        &lt;p class="meta" data-i18n="shop.defaultsHelp"&gt;Recurring ingredients that join the main shopping list.&lt;/p&gt;
+        &lt;button id="addEssential" class="btn secondary" type="button" data-i18n="shop.addDefault"&gt;+ Weekly default&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div id="essentials"&gt;&lt;/div&gt;
+    &lt;/details&gt;
+    &lt;div class="card shoppingActions"&gt;
+      &lt;button id="receive" class="btn" type="button" data-i18n="shop.receive"&gt;Add checked purchases to pantry&lt;/button&gt;
+      &lt;button id="copy" class="btn secondary" type="button" data-i18n="shop.copy"&gt;Copy shopping list&lt;/button&gt;
+      &lt;button id="uncheck" class="btn tertiary" type="button" data-i18n="shop.uncheck"&gt;Uncheck all&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section id="ings" class="pane"&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="head"&gt;&lt;h2 data-i18n="ings.title"&gt;Ingredients&lt;/h2&gt;&lt;button id="newIng" class="btn" type="button" data-i18n="ings.add"&gt;+ Ingredient&lt;/button&gt;&lt;/div&gt;
+      &lt;div class="row" style="margin:8px 0"&gt;
+        &lt;input id="ingSearch" class="search" data-i18n-placeholder="ings.search" placeholder="Search ingredients"&gt;
+        &lt;div id="ingredientTypeFilters" class="selectorGroup wide"&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class="sortBar" id="ingredientSort"&gt;
+        &lt;span data-i18n="sort.label"&gt;Sort:&lt;/span&gt;
+        &lt;button type="button" data-sort="name" class="on" data-i18n="sort.name"&gt;Name&lt;/button&gt;
+        &lt;button type="button" data-sort="type" data-i18n="sort.type"&gt;Type&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div id="ingList"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section id="help" class="pane"&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="head"&gt;&lt;h2 data-i18n="help.title"&gt;Help&lt;/h2&gt;&lt;button id="backFromHelp" class="btn secondary" type="button" data-i18n="common.back"&gt;Back&lt;/button&gt;&lt;/div&gt;
+      &lt;h3 data-i18n="help.quickTitle"&gt;Quick start&lt;/h3&gt;
+      &lt;ol&gt;
+        &lt;li data-i18n="help.quick1"&gt;In Pantry, tap Ingredients and add what you buy and cook with, including package sizes.&lt;/li&gt;
+        &lt;li data-i18n="help.quick2"&gt;In Planner, switch off meals you will skip. Active slots set the weekly portion target.&lt;/li&gt;
+        &lt;li data-i18n="help.quick3"&gt;In Meals, add meals and choose ingredients and servings.&lt;/li&gt;
+        &lt;li data-i18n="help.quick4"&gt;In Shopping, review what is missing. Tick items as you buy them, then add them to the pantry.&lt;/li&gt;
+        &lt;li data-i18n="help.quick5"&gt;After cooking, tap Cook meals and update pantry.&lt;/li&gt;
+      &lt;/ol&gt;
+      &lt;h3 data-i18n="help.installTitle"&gt;Install on Android&lt;/h3&gt;
+      &lt;p data-i18n="help.installText"&gt;Host this folder over HTTPS, open it in Chrome or Edge, then choose Install app. After the first successful load, the app works offline.&lt;/p&gt;
+      &lt;h3 data-i18n="help.dataTitle"&gt;Data and backups&lt;/h3&gt;
+      &lt;p data-i18n="help.dataText"&gt;Data is stored locally in this browser. Download data backups regularly. Clearing browser storage can remove local data.&lt;/p&gt;
+      &lt;h3 data-i18n="help.colorsTitle"&gt;Colors&lt;/h3&gt;
+      &lt;p data-i18n="help.colorsText"&gt;Choose a built-in theme or select custom primary and secondary colors. The app derives readable surfaces, text, borders, and action colors.&lt;/p&gt;
+      &lt;p&gt;&lt;a href="docs/HELP.html" data-i18n="help.fullHelp"&gt;Open the complete help file&lt;/a&gt; · &lt;a href="docs/ARCHITECTURE.html" data-i18n="help.techDocs"&gt;Open technical documentation&lt;/a&gt;&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;nav class="bottomNav" aria-label="Primary navigation"&gt;
+  &lt;button class="navBtn on" type="button" data-target="week"&gt;&lt;span class="navIcon"&gt;📅&lt;/span&gt;&lt;span class="navLabel" data-i18n="nav.planner"&gt;Planner&lt;/span&gt;&lt;/button&gt;
+  &lt;button class="navBtn" type="button" data-target="plan"&gt;&lt;span class="navIcon"&gt;🥗&lt;/span&gt;&lt;span class="navLabel" data-i18n="nav.meals"&gt;Meals&lt;/span&gt;&lt;/button&gt;
+  &lt;button class="navBtn" type="button" data-target="pantry"&gt;&lt;span class="navIcon"&gt;🥫&lt;/span&gt;&lt;span class="navLabel" data-i18n="nav.pantry"&gt;Pantry&lt;/span&gt;&lt;/button&gt;
+  &lt;button class="navBtn" type="button" data-target="shop"&gt;&lt;span class="navIcon"&gt;🛒&lt;/span&gt;&lt;span class="navLabel" data-i18n="nav.shopping"&gt;Shopping&lt;/span&gt;&lt;/button&gt;
+&lt;/nav&gt;
+
+&lt;div id="essentialSheet" class="back hide"&gt;
+  &lt;div class="sheet compactSheet"&gt;
+    &lt;div class="head"&gt;&lt;h3 data-i18n="essential.title"&gt;Add weekly default&lt;/h3&gt;&lt;button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close"&gt;×&lt;/button&gt;&lt;/div&gt;
+    &lt;div class="field" style="margin-top:12px"&gt;&lt;label for="essentialName" data-i18n="essential.nameLabel"&gt;Item name&lt;/label&gt;&lt;input id="essentialName" autocomplete="off" data-i18n-placeholder="essential.placeholder" placeholder="Example: Milk"&gt;&lt;/div&gt;
+    &lt;div class="actions"&gt;&lt;button id="cancelEssential" class="btn secondary closeSheet" type="button" data-i18n="common.cancel"&gt;Cancel&lt;/button&gt;&lt;button id="saveEssential" class="btn save" type="button" data-i18n="essential.save"&gt;Add to shopping list&lt;/button&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div id="themeSheet" class="back hide"&gt;
+  &lt;div class="sheet"&gt;
+    &lt;div class="head"&gt;&lt;h3 data-i18n="theme.title"&gt;Theme&lt;/h3&gt;&lt;button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close"&gt;×&lt;/button&gt;&lt;/div&gt;
+    &lt;p class="meta" data-i18n="theme.intro"&gt;Choose a preset or create a custom color scheme.&lt;/p&gt;
+    &lt;div class="themeBlock"&gt;
+      &lt;div class="themeTitle" data-i18n="theme.presets"&gt;Preset themes&lt;/div&gt;
+      &lt;div class="themeGrid"&gt;
+        &lt;button class="themeBtn" type="button" data-theme="sunset"&gt;&lt;span class="swatch" style="background:#cd623c"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.sunset"&gt;Sunset&lt;/span&gt;&lt;/button&gt;
+        &lt;button class="themeBtn" type="button" data-theme="espresso"&gt;&lt;span class="swatch" style="background:#f2855c"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.espresso"&gt;Espresso&lt;/span&gt;&lt;/button&gt;
+        &lt;button class="themeBtn" type="button" data-theme="sage"&gt;&lt;span class="swatch" style="background:#568465"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.sage"&gt;Sage&lt;/span&gt;&lt;/button&gt;
+        &lt;button class="themeBtn" type="button" data-theme="ocean"&gt;&lt;span class="swatch" style="background:#297c9b"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.ocean"&gt;Ocean&lt;/span&gt;&lt;/button&gt;
+        &lt;button class="themeBtn" type="button" data-theme="berry"&gt;&lt;span class="swatch" style="background:#a94f76"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.berry"&gt;Berry&lt;/span&gt;&lt;/button&gt;
+        &lt;button class="themeBtn" type="button" data-theme="slate"&gt;&lt;span class="swatch" style="background:#6387b5"&gt;&lt;/span&gt;&lt;span data-i18n="theme.name.slate"&gt;Slate&lt;/span&gt;&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="themeBlock"&gt;
+      &lt;div class="themeTitle" data-i18n="theme.custom"&gt;Custom theme&lt;/div&gt;
+      &lt;div class="customColors"&gt;
+        &lt;label&gt;&lt;span data-i18n="theme.main"&gt;Main color&lt;/span&gt; &lt;input id="customPrimary" type="color" value="#cd623c"&gt;&lt;/label&gt;
+        &lt;label&gt;&lt;span data-i18n="theme.accent"&gt;Accent color&lt;/span&gt; &lt;input id="customSecondary" type="color" value="#f5dfcd"&gt;&lt;/label&gt;
+      &lt;/div&gt;
+      &lt;div class="themeGrid"&gt;
+        &lt;button id="customLight" type="button" data-i18n="theme.light"&gt;Use as light theme&lt;/button&gt;
+        &lt;button id="customDark" type="button" data-i18n="theme.dark"&gt;Use as dark theme&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div id="themePreview" class="themePreview"&gt;&lt;b data-i18n="theme.preview"&gt;Preview&lt;/b&gt;&lt;span data-i18n="theme.readable"&gt;Readable text&lt;/span&gt;&lt;button type="button" data-i18n="theme.example"&gt;Example button&lt;/button&gt;&lt;/div&gt;
+      &lt;details class="contrastDetails"&gt;&lt;summary data-i18n="theme.accessibility"&gt;Accessibility details&lt;/summary&gt;&lt;div id="contrastStatus" class="contrastStatus" aria-live="polite"&gt;&lt;/div&gt;&lt;/details&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div id="addSheet" class="back hide"&gt;
+  &lt;div class="sheet"&gt;
+    &lt;div class="head"&gt;&lt;h3 data-i18n="add.title"&gt;Add meal&lt;/h3&gt;&lt;button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close"&gt;×&lt;/button&gt;&lt;/div&gt;
+    &lt;button id="savedChoice" class="choice" type="button"&gt;&lt;b data-i18n="add.saved"&gt;★ Choose a saved recipe&lt;/b&gt;&lt;div class="meta" data-i18n="add.savedHelp"&gt;Add a favorite, recent, or matching recipe to this week&lt;/div&gt;&lt;/button&gt;
+    &lt;button id="scratch" class="choice" type="button"&gt;&lt;b data-i18n="add.scratch"&gt;＋ Start from scratch&lt;/b&gt;&lt;div class="meta" data-i18n="add.scratchHelp"&gt;Build a new meal for this week&lt;/div&gt;&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div id="savedSheet" class="back hide"&gt;
+  &lt;div class="sheet"&gt;
+    &lt;div class="head"&gt;&lt;h3 data-i18n="saved.title"&gt;Saved recipes&lt;/h3&gt;&lt;button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close"&gt;×&lt;/button&gt;&lt;/div&gt;
+    &lt;input id="savedSearch" class="search" data-i18n-placeholder="saved.search" placeholder="Search recipes or ingredients"&gt;
+    &lt;div id="savedFilters" class="filters" style="margin:7px 0"&gt;&lt;/div&gt;
+    &lt;div id="have" class="toggles"&gt;&lt;/div&gt;
+    &lt;div id="savedList"&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div id="ingSheet" class="back hide"&gt;
+  &lt;div class="sheet"&gt;
+    &lt;div class="head"&gt;&lt;h3 id="ingTitle"&gt;Edit ingredient&lt;/h3&gt;&lt;button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close"&gt;×&lt;/button&gt;&lt;/div&gt;
+    &lt;div id="ingForm" class="editor"&gt;&lt;/div&gt;
+    &lt;div class="actions"&gt;&lt;button id="saveIng" class="btn save" type="button" data-i18n="ing.save"&gt;Save ingredient&lt;/button&gt;&lt;button id="delIng" class="btn secondary" type="button" data-i18n="ing.delete"&gt;Delete…&lt;/button&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;dialog id="backupPreview"&gt;
+  &lt;h3 data-i18n="backup.title"&gt;Restore this backup?&lt;/h3&gt;
+  &lt;p class="meta" data-i18n="backup.intro"&gt;Review the backup before replacing data on this device.&lt;/p&gt;
+  &lt;div id="backupSummary" class="card"&gt;&lt;/div&gt;
+  &lt;div class="actions" style="justify-content:flex-end"&gt;&lt;button id="backupCancel" class="btn secondary" type="button" data-i18n="common.cancel"&gt;Cancel&lt;/button&gt;&lt;button id="backupRestore" class="btn" type="button" data-i18n="backup.restoreBtn"&gt;Restore this backup&lt;/button&gt;&lt;/div&gt;
+&lt;/dialog&gt;
+
+&lt;dialog id="confirm"&gt;
+  &lt;h3 id="ct"&gt;&lt;/h3&gt;
+  &lt;p id="cx" class="meta" style="white-space:normal"&gt;&lt;/p&gt;
+  &lt;div class="actions" style="justify-content:flex-end"&gt;&lt;button id="cc" class="btn secondary" type="button" data-i18n="common.cancel"&gt;Cancel&lt;/button&gt;&lt;button id="cg" class="btn" type="button"&gt;Confirm&lt;/button&gt;&lt;/div&gt;
+&lt;/dialog&gt;
+
+&lt;div id="toast" class="toast" role="status" aria-live="polite"&gt;&lt;/div&gt;
+
+&lt;noscript&gt;&lt;p style="padding:16px"&gt;This app needs JavaScript.&lt;/p&gt;&lt;/noscript&gt;
+&lt;script type="module" src="js/main.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</pre></details>
+<details><summary><code>js/dom.js</code> · 2070 characters</summary><pre>/* Small DOM helpers: selectors, escaping, toast, sheets, and the confirm dialog. */
+import { t } from './i18n.js';
+
+export const $ = (q, root = document) =&gt; root.querySelector(q);
+export const $$ = (q, root = document) =&gt; [...root.querySelectorAll(q)];
+
+export const esc = (x) =&gt;
+  String(x ?? '').replace(/[&amp;&lt;&gt;"']/g, (c) =&gt; ({ '&amp;': '&amp;amp;', '&lt;': '&amp;lt;', '&gt;': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' }[c]));
+
+let toastTimer;
+export function toast(message, ms = 2200) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() =&gt; el.classList.remove('on'), ms);
+}
+
+/* Sheets are the .back overlays. Some of them hide the bottom navigation while open. */
+const BODY_CLASS = { ingSheet: 'editorOpen', themeSheet: 'themeOpen', essentialSheet: 'essentialOpen' };
+
+function syncBodyClasses() {
+  for (const [id, cls] of Object.entries(BODY_CLASS)) {
+    document.body.classList.toggle(cls, !$('#' + id).classList.contains('hide'));
+  }
+}
+export function openSheet(id) { $('#' + id).classList.remove('hide'); syncBodyClasses(); }
+export function closeSheets() { $$('.back').forEach((x) =&gt; x.classList.add('hide')); syncBodyClasses(); }
+
+/* Confirm dialog */
+let pending = null;
+
+export function confirmDo(title, text, onConfirm, actionLabel) {
+  pending = onConfirm;
+  $('#ct').textContent = title;
+  $('#cx').textContent = text;
+  $('#cg').textContent = actionLabel || t('common.confirm');
+  $('#confirm').showModal();
+}
+
+export function initDom() {
+  $$('.back').forEach((sheet) =&gt; sheet.addEventListener('click', (e) =&gt; {
+    if (e.target === sheet) { sheet.classList.add('hide'); syncBodyClasses(); }
+  }));
+  $$('.closeSheet').forEach((b) =&gt; b.addEventListener('click', () =&gt; {
+    b.closest('.back').classList.add('hide');
+    syncBodyClasses();
+  }));
+  $('#cc').onclick = () =&gt; $('#confirm').close();
+  $('#cg').onclick = () =&gt; {
+    const run = pending;
+    pending = null;
+    $('#confirm').close();
+    run?.();
+  };
+  $('#confirm').addEventListener('close', () =&gt; { pending = null; });
+}
+</pre></details>
+<details><summary><code>js/i18n.js</code> · 26368 characters</summary><pre>/*
+ * All user-facing text lives here. English is the fallback for any missing Spanish key.
+ * Plural forms use key.one / key.other with {n}. Lists use "|" separators.
+ */
+
+const en = {
+  'common.cancel': 'Cancel', 'common.confirm': 'Confirm', 'common.close': 'Close', 'common.back': 'Back',
+  'common.edit': 'Edit', 'common.none': 'None',
+
+  'app.name': 'Meal Prep Planner', 'app.tagline': 'Offline · saved on this device',
+  'menu.open': 'Open menu', 'menu.close': 'Close menu', 'lang.change': 'Change language',
+  'menu.theme': 'Theme', 'menu.language': 'Language: English', 'menu.dataTitle': 'Data and backups',
+  'menu.restore': 'Restore data from backup', 'menu.download': 'Download data backup',
+  'menu.downloadUnreadable': 'Download unreadable data', 'menu.install': 'Install app',
+  'menu.help': 'Help &amp; documentation', 'menu.clearWeek': 'Clear this week’s meal plan…',
+  'menu.wipeData': 'Delete all ingredients and pantry data…',
+
+  'title.week': 'Weekly Planner', 'title.plan': 'Meals for This Week', 'title.pantry': 'Pantry',
+  'title.shop': 'Shopping', 'title.ings': 'Ingredients', 'title.help': 'Help',
+  'nav.planner': 'Planner', 'nav.meals': 'Meals', 'nav.pantry': 'Pantry', 'nav.shopping': 'Shopping',
+  days: 'Mon|Tue|Wed|Thu|Fri|Sat|Sun', slots: 'Lunch|Dinner|Snack',
+
+  'week.title': 'Weekly schedule', 'week.restore': 'Restore default schedule',
+  'week.help': 'Turn off meals for events or dining out. Active slots set the weekly target.',
+  'week.active.one': '{n} active meal portion', 'week.active.other': '{n} active meal portions',
+  'week.planned': 'Assigned to meals: {n} · open meals: {meals}',
+  'week.distribute': 'Distribute portions', 'week.distributed': 'Active portions distributed across open meals',
+  'week.restored': 'Default weekly schedule restored',
+
+  'meals.title': 'Meals for this week', 'meals.add': '+ Meal', 'meals.fallback': 'Meal {n}',
+  'meals.servings.one': '{n} serving', 'meals.servings.other': '{n} servings',
+  'meals.cooked': '✓ Cooked', 'meals.notCounted': 'not counted',
+  'meals.protein': 'Protein', 'meals.carb': 'Carb', 'meals.style': 'Style',
+  'meals.noneOfType': 'No {type} ingredients yet', 'meals.nothingToChoose': 'Nothing to choose yet',
+  'meals.name': 'Meal name', 'meals.servingsLabel': 'Servings', 'meals.decrease': 'Decrease servings',
+  'meals.increase': 'Increase servings', 'meals.portions': 'portions',
+  'meals.dressings': 'Dressings', 'meals.cold': 'Cold vegetables', 'meals.hot': 'Hot vegetables',
+  'meals.updateRecipe': 'Update saved recipe', 'meals.saveRecipe': 'Save as recipe', 'meals.more': 'More actions',
+  'meals.autoName': 'Use automatic name', 'meals.duplicate': 'Duplicate meal',
+  'meals.saveAsNew': 'Save as new recipe', 'meals.markNotCooked': 'Mark as not cooked',
+  'meals.remove': 'Remove from this week', 'meals.empty': 'No meals yet.', 'meals.addFirst': '+ Add your first meal',
+  'meals.recipeSaved': 'Recipe saved', 'meals.recipeUpdated': 'Recipe updated', 'meals.duplicated': 'Meal duplicated',
+  'meals.uncookTitle': 'Mark this meal as not cooked?',
+  'meals.uncookText': 'It will count toward shopping again. Pantry stock that was already used is not restored.',
+  'meals.removeTitle': 'Remove this meal from the weekly plan?',
+  'meals.removeText': 'The saved recipe and ingredient information will remain available.',
+  'meals.removed': 'Meal removed from this week', 'meals.removeAction': 'Remove from week',
+
+  'add.title': 'Add meal', 'add.saved': '★ Choose a saved recipe',
+  'add.savedHelp': 'Add a favorite, recent, or matching recipe to this week',
+  'add.scratch': '＋ Start from scratch', 'add.scratchHelp': 'Build a new meal for this week',
+
+  'saved.title': 'Saved recipes', 'saved.search': 'Search recipes or ingredients',
+  'saved.f.All': 'All', 'saved.f.Favorites': 'Favorites', 'saved.f.Recent': 'Recent',
+  'saved.f.Protein': 'Protein', 'saved.f.Carb': 'Carb', 'saved.f.Style': 'Style', 'saved.f.Ingredient': 'Ingredient',
+  'saved.favorite': 'Favorite', 'saved.use': 'Add to this week', 'saved.delete': 'Delete saved recipe',
+  'saved.selected': '{n}/{total} selected', 'saved.empty': 'No saved recipes match.',
+  'saved.added': 'Recipe added to this week', 'saved.deleteTitle': 'Delete this saved recipe?',
+  'saved.deleteText': 'Meals already added to this week will remain.', 'saved.deleteAction': 'Delete saved recipe',
+  'saved.deleted': 'Saved recipe deleted',
+
+  'pantry.title': 'Pantry', 'pantry.manage': 'Ingredients', 'pantry.cook': 'Cook meals and update pantry',
+  'pantry.search': 'Search pantry', 'pantry.package': 'package', 'pantry.noPackage': 'no package configured',
+  'pantry.less': 'Remove {name} from pantry', 'pantry.more': 'Add {name} to pantry',
+  'pantry.quantity': '{name} pantry quantity', 'pantry.noMatch': 'No pantry ingredients match this search.',
+  'pantry.empty': 'No ingredients yet. Tap Ingredients to add some.',
+  'cook.none': 'No uncooked meals this week', 'cook.title': 'Subtract used ingredients from pantry?',
+  'cook.text.one': 'This reduces pantry stock for {n} meal and marks it as cooked.',
+  'cook.text.other': 'This reduces pantry stock for {n} meals and marks them as cooked.',
+  'cook.action': 'Cook meals and update pantry', 'cook.done': 'Pantry updated for cooked meals',
+
+  'shop.title': 'Shopping list', 'sort.label': 'Sort:', 'sort.category': 'Category', 'sort.name': 'Name',
+  'sort.needed': 'Still needed', 'sort.type': 'Type',
+  'shop.defaults': 'Weekly defaults', 'shop.defaultsHelp': 'Recurring ingredients that join the main shopping list.',
+  'shop.addDefault': '+ Weekly default', 'shop.receive': 'Add checked purchases to pantry',
+  'shop.copy': 'Copy shopping list', 'shop.uncheck': 'Uncheck all',
+  'shop.empty': 'Nothing is currently needed.', 'shop.inCart': 'In cart',
+  'shop.left': '{qty} {unit} left over', 'shop.noPackage': 'No package configured',
+  'shop.src.meals': 'Meals', 'shop.src.essential': 'Weekly default',
+  'shop.copyNothing': 'Nothing to copy', 'shop.copied': 'Shopping list copied',
+  'shop.copyManual': 'Copy this shopping list', 'shop.copyUnavailable': 'Clipboard access was unavailable',
+  'shop.checkFirst': 'Check purchased items first', 'shop.received': 'Checked purchases added to pantry',
+
+  'essential.title': 'Add weekly default', 'essential.nameLabel': 'Item name', 'essential.placeholder': 'Example: Milk',
+  'essential.save': 'Add to shopping list', 'essential.empty': 'No weekly defaults yet.',
+  'essential.qtyFor': 'Quantity for {name}', 'essential.remove': 'Remove {name}',
+  'essential.removeTitle': 'Remove this weekly default?',
+  'essential.removeText': '{name} will no longer be added to the shopping list.',
+  'essential.removeAction': 'Remove default', 'essential.removed': 'Weekly default removed',
+  'essential.errEmpty': 'Enter an item name', 'essential.exists': 'Already a weekly default. It is switched on.',
+  'essential.added': 'Weekly default added to the shopping list',
+
+  'ings.title': 'Ingredients', 'ings.add': '+ Ingredient', 'ings.search': 'Search ingredients',
+  'ings.allTypes': 'All types', 'ings.perServing': '/ serving', 'ings.noMatch': 'No ingredients found.',
+  'ings.empty': 'No ingredients yet. Tap + Ingredient to add one.',
+  'ing.new': 'New ingredient', 'ing.edit': 'Edit ingredient', 'ing.name': 'Name', 'ing.type': 'Ingredient type',
+  'ing.amount': 'Amount needed per serving', 'ing.unit': 'Unit', 'ing.customUnit': 'Custom unit',
+  'ing.parent': 'Parent dressing', 'ing.packages': 'Purchase package sizes', 'ing.addPackage': '+ Package size',
+  'ing.packageLabel': 'Package name', 'ing.packageQty': 'Quantity', 'ing.removePackage': 'Remove package',
+  'ing.notes': 'Notes', 'ing.save': 'Save ingredient', 'ing.delete': 'Delete…', 'ing.deleteAria': 'Delete {name}',
+  'ing.errEmpty': 'Enter an ingredient name', 'ing.errDuplicate': 'An ingredient named “{name}” already exists',
+  'ing.errMissing': 'That ingredient no longer exists', 'ing.saved': 'Ingredient saved',
+  'ing.deleteTitle': 'Delete this ingredient?',
+  'ing.deleteText.one': '{name} will be removed. 1 planned or saved meal uses it.',
+  'ing.deleteText.other': '{name} will be removed. {n} planned or saved meals use it.',
+  'ing.deleteAction': 'Delete ingredient', 'ing.deleted': 'Ingredient deleted',
+
+  'clear.title': 'Clear all meals from this week?',
+  'clear.text': 'Saved recipes, ingredients, pantry stock, and weekly settings will remain.',
+  'clear.action': 'Clear weekly plan', 'clear.done': 'Weekly meal plan cleared',
+  'wipe.title': 'Delete all ingredients and pantry stock?',
+  'wipe.text': 'This removes ingredient definitions, package sizes, pantry quantities, and weekly defaults. Download a backup first if needed.',
+  'wipe.action': 'Delete ingredient and pantry data', 'wipe.done': 'Ingredient and pantry data deleted',
+
+  'theme.title': 'Theme', 'theme.intro': 'Choose a preset or create a custom color scheme.',
+  'theme.presets': 'Preset themes', 'theme.custom': 'Custom theme', 'theme.main': 'Main color',
+  'theme.accent': 'Accent color', 'theme.light': 'Use as light theme', 'theme.dark': 'Use as dark theme',
+  'theme.preview': 'Preview', 'theme.readable': 'Readable text', 'theme.example': 'Example button',
+  'theme.accessibility': 'Accessibility details', 'theme.selected': '{name} theme selected',
+  'theme.customApplied': 'Custom theme applied', 'theme.contrast': 'Contrast check',
+  'theme.primary': 'Primary: {ratio}:1', 'theme.secondary': 'Secondary: {ratio}:1',
+  'theme.auto': 'Text colors are selected automatically.',
+  'theme.name.sunset': 'Sunset', 'theme.name.espresso': 'Espresso', 'theme.name.sage': 'Sage',
+  'theme.name.ocean': 'Ocean', 'theme.name.berry': 'Berry', 'theme.name.slate': 'Slate',
+
+  'backup.title': 'Restore this backup?', 'backup.intro': 'Review the backup before replacing data on this device.',
+  'backup.restoreBtn': 'Restore this backup', 'backup.date': 'Backup date', 'backup.unknownDate': 'Date not available',
+  'backup.ingredients': 'Ingredients', 'backup.recipes': 'Saved recipes', 'backup.meals': 'Meals in weekly plan',
+  'backup.essentials': 'Weekly defaults',
+  'backup.older': 'Older MealPrep backup detected. It will be upgraded during restoration.',
+  'backup.invalid': 'This file is not a valid MealPrep backup. Your current data was not changed.',
+  'backup.restored': 'MealPrep data restored successfully',
+  'backup.restoreFailed': 'The backup could not be restored. Your current data was preserved.',
+  'backup.downloaded': 'Data backup downloaded',
+  'data.unreadable': 'Saved data could not be read. A copy was kept. Open the menu to download it.',
+  'data.saveFailed': 'Could not save to this device. Download a backup now.',
+
+  'help.title': 'Help', 'help.quickTitle': 'Quick start',
+  'help.quick1': 'In Pantry, tap Ingredients and add what you buy and cook with, including package sizes.',
+  'help.quick2': 'In Planner, switch off meals you will skip. Active slots set the weekly portion target.',
+  'help.quick3': 'In Meals, add meals and choose ingredients and servings.',
+  'help.quick4': 'In Shopping, review what is missing. Tick items as you buy them, then add them to the pantry.',
+  'help.quick5': 'After cooking, tap Cook meals and update pantry.',
+  'help.installTitle': 'Install on Android',
+  'help.installText': 'Host this folder over HTTPS, open it in Chrome or Edge, then choose Install app. After the first successful load, the app works offline.',
+  'help.dataTitle': 'Data and backups',
+  'help.dataText': 'Data is stored locally in this browser. Download data backups regularly. Clearing browser storage can remove local data.',
+  'help.colorsTitle': 'Colors',
+  'help.colorsText': 'Choose a built-in theme or select custom primary and secondary colors. The app derives readable surfaces, text, borders, and action colors.',
+  'help.fullHelp': 'Open the complete help file', 'help.techDocs': 'Open technical documentation',
+
+  'type.Protein': 'Protein', 'type.Carb': 'Carb', 'type.Hot Veggie': 'Hot Veggie', 'type.Cold Veggie': 'Cold Veggie',
+  'type.Hot and Cold Veggie': 'Hot and Cold Veggie', 'type.Style': 'Style', 'type.Dressing': 'Dressing',
+  'type.Dressing Ingredient': 'Dressing Ingredient', 'type.Weekly Essential': 'Weekly Essential',
+};
+
+const es = {
+  'common.cancel': 'Cancelar', 'common.confirm': 'Confirmar', 'common.close': 'Cerrar', 'common.back': 'Volver',
+  'common.edit': 'Editar', 'common.none': 'Ninguno',
+
+  'app.name': 'Planificador de comidas', 'app.tagline': 'Sin conexión · guardado en este dispositivo',
+  'menu.open': 'Abrir menú', 'menu.close': 'Cerrar menú', 'lang.change': 'Cambiar idioma',
+  'menu.theme': 'Tema', 'menu.language': 'Idioma: Español', 'menu.dataTitle': 'Datos y copias de seguridad',
+  'menu.restore': 'Restaurar datos desde una copia', 'menu.download': 'Descargar copia de seguridad',
+  'menu.downloadUnreadable': 'Descargar datos ilegibles', 'menu.install': 'Instalar app',
+  'menu.help': 'Ayuda y documentación', 'menu.clearWeek': 'Borrar el plan de comidas de esta semana…',
+  'menu.wipeData': 'Eliminar ingredientes y datos de despensa…',
+
+  'title.week': 'Plan semanal', 'title.plan': 'Comidas de esta semana', 'title.pantry': 'Despensa',
+  'title.shop': 'Compras', 'title.ings': 'Ingredientes', 'title.help': 'Ayuda',
+  'nav.planner': 'Plan', 'nav.meals': 'Comidas', 'nav.pantry': 'Despensa', 'nav.shopping': 'Compras',
+  days: 'Lun|Mar|Mié|Jue|Vie|Sáb|Dom', slots: 'Almuerzo|Cena|Snack',
+
+  'week.title': 'Horario semanal', 'week.restore': 'Restaurar horario predeterminado',
+  'week.help': 'Desactiva las comidas para eventos o cuando comas fuera. Los horarios activos definen la meta semanal.',
+  'week.active.one': '{n} porción activa', 'week.active.other': '{n} porciones activas',
+  'week.planned': 'Asignadas a comidas: {n} · comidas abiertas: {meals}',
+  'week.distribute': 'Distribuir porciones', 'week.distributed': 'Porciones activas distribuidas entre las comidas abiertas',
+  'week.restored': 'Horario predeterminado restaurado',
+
+  'meals.title': 'Comidas de esta semana', 'meals.add': '+ Comida', 'meals.fallback': 'Comida {n}',
+  'meals.servings.one': '{n} porción', 'meals.servings.other': '{n} porciones',
+  'meals.cooked': '✓ Cocinada', 'meals.notCounted': 'no se cuenta',
+  'meals.protein': 'Proteína', 'meals.carb': 'Carbohidrato', 'meals.style': 'Estilo',
+  'meals.noneOfType': 'Aún no hay ingredientes de tipo {type}', 'meals.nothingToChoose': 'Aún no hay nada para elegir',
+  'meals.name': 'Nombre de la comida', 'meals.servingsLabel': 'Porciones', 'meals.decrease': 'Reducir porciones',
+  'meals.increase': 'Aumentar porciones', 'meals.portions': 'porciones',
+  'meals.dressings': 'Aderezos', 'meals.cold': 'Vegetales fríos', 'meals.hot': 'Vegetales calientes',
+  'meals.updateRecipe': 'Actualizar receta guardada', 'meals.saveRecipe': 'Guardar como receta', 'meals.more': 'Más acciones',
+  'meals.autoName': 'Usar nombre automático', 'meals.duplicate': 'Duplicar comida',
+  'meals.saveAsNew': 'Guardar como receta nueva', 'meals.markNotCooked': 'Marcar como no cocinada',
+  'meals.remove': 'Quitar de esta semana', 'meals.empty': 'Aún no hay comidas.', 'meals.addFirst': '+ Agrega tu primera comida',
+  'meals.recipeSaved': 'Receta guardada', 'meals.recipeUpdated': 'Receta actualizada', 'meals.duplicated': 'Comida duplicada',
+  'meals.uncookTitle': '¿Marcar esta comida como no cocinada?',
+  'meals.uncookText': 'Volverá a contar para las compras. Lo que ya se descontó de la despensa no se restaura.',
+  'meals.removeTitle': '¿Quitar esta comida del plan semanal?',
+  'meals.removeText': 'La receta guardada y la información de ingredientes seguirán disponibles.',
+  'meals.removed': 'Comida quitada de esta semana', 'meals.removeAction': 'Quitar de la semana',
+
+  'add.title': 'Agregar comida', 'add.saved': '★ Elegir una receta guardada',
+  'add.savedHelp': 'Agrega a esta semana una receta favorita, reciente o similar',
+  'add.scratch': '＋ Empezar desde cero', 'add.scratchHelp': 'Crea una comida nueva para esta semana',
+
+  'saved.title': 'Recetas guardadas', 'saved.search': 'Buscar recetas o ingredientes',
+  'saved.f.All': 'Todas', 'saved.f.Favorites': 'Favoritas', 'saved.f.Recent': 'Recientes',
+  'saved.f.Protein': 'Proteína', 'saved.f.Carb': 'Carbohidrato', 'saved.f.Style': 'Estilo', 'saved.f.Ingredient': 'Ingrediente',
+  'saved.favorite': 'Favorita', 'saved.use': 'Agregar a esta semana', 'saved.delete': 'Eliminar receta guardada',
+  'saved.selected': '{n}/{total} seleccionados', 'saved.empty': 'No hay recetas guardadas que coincidan.',
+  'saved.added': 'Receta agregada a esta semana', 'saved.deleteTitle': '¿Eliminar esta receta guardada?',
+  'saved.deleteText': 'Las comidas ya agregadas a esta semana se mantendrán.', 'saved.deleteAction': 'Eliminar receta guardada',
+  'saved.deleted': 'Receta guardada eliminada',
+
+  'pantry.title': 'Despensa', 'pantry.manage': 'Ingredientes', 'pantry.cook': 'Cocinar y actualizar despensa',
+  'pantry.search': 'Buscar en la despensa', 'pantry.package': 'paquete', 'pantry.noPackage': 'sin paquete configurado',
+  'pantry.less': 'Quitar {name} de la despensa', 'pantry.more': 'Agregar {name} a la despensa',
+  'pantry.quantity': 'Cantidad de {name} en la despensa', 'pantry.noMatch': 'Ningún ingrediente de la despensa coincide con la búsqueda.',
+  'pantry.empty': 'Aún no hay ingredientes. Toca Ingredientes para agregar.',
+  'cook.none': 'No hay comidas por cocinar esta semana', 'cook.title': '¿Descontar los ingredientes usados de la despensa?',
+  'cook.text.one': 'Se reducirá el inventario de la despensa para {n} comida y se marcará como cocinada.',
+  'cook.text.other': 'Se reducirá el inventario de la despensa para {n} comidas y se marcarán como cocinadas.',
+  'cook.action': 'Cocinar y actualizar despensa', 'cook.done': 'Despensa actualizada con las comidas cocinadas',
+
+  'shop.title': 'Lista de compras', 'sort.label': 'Ordenar:', 'sort.category': 'Categoría', 'sort.name': 'Nombre',
+  'sort.needed': 'Aún necesario', 'sort.type': 'Tipo',
+  'shop.defaults': 'Básicos semanales', 'shop.defaultsHelp': 'Ingredientes recurrentes que se suman a la lista de compras.',
+  'shop.addDefault': '+ Básico semanal', 'shop.receive': 'Agregar compras marcadas a la despensa',
+  'shop.copy': 'Copiar lista de compras', 'shop.uncheck': 'Desmarcar todo',
+  'shop.empty': 'No se necesita nada por ahora.', 'shop.inCart': 'En el carrito',
+  'shop.left': 'sobran {qty} {unit}', 'shop.noPackage': 'Sin paquete configurado',
+  'shop.src.meals': 'Comidas', 'shop.src.essential': 'Básico semanal',
+  'shop.copyNothing': 'No hay nada que copiar', 'shop.copied': 'Lista de compras copiada',
+  'shop.copyManual': 'Copia esta lista de compras', 'shop.copyUnavailable': 'No se pudo acceder al portapapeles',
+  'shop.checkFirst': 'Primero marca los artículos comprados', 'shop.received': 'Compras marcadas agregadas a la despensa',
+
+  'essential.title': 'Agregar básico semanal', 'essential.nameLabel': 'Nombre del artículo', 'essential.placeholder': 'Ejemplo: Leche',
+  'essential.save': 'Agregar a compras', 'essential.empty': 'Aún no hay básicos semanales.',
+  'essential.qtyFor': 'Cantidad de {name}', 'essential.remove': 'Quitar {name}',
+  'essential.removeTitle': '¿Quitar este básico semanal?',
+  'essential.removeText': '{name} ya no se agregará a la lista de compras.',
+  'essential.removeAction': 'Quitar básico', 'essential.removed': 'Básico semanal quitado',
+  'essential.errEmpty': 'Escribe el nombre del artículo', 'essential.exists': 'Ya es un básico semanal. Quedó activado.',
+  'essential.added': 'Básico semanal agregado a la lista de compras',
+
+  'ings.title': 'Ingredientes', 'ings.add': '+ Ingrediente', 'ings.search': 'Buscar ingredientes',
+  'ings.allTypes': 'Todos', 'ings.perServing': '/ porción', 'ings.noMatch': 'No se encontraron ingredientes.',
+  'ings.empty': 'Aún no hay ingredientes. Toca + Ingrediente para agregar uno.',
+  'ing.new': 'Nuevo ingrediente', 'ing.edit': 'Editar ingrediente', 'ing.name': 'Nombre', 'ing.type': 'Tipo de ingrediente',
+  'ing.amount': 'Cantidad necesaria por porción', 'ing.unit': 'Unidad', 'ing.customUnit': 'Unidad personalizada',
+  'ing.parent': 'Aderezo principal', 'ing.packages': 'Tamaños de paquetes de compra', 'ing.addPackage': '+ Tamaño de paquete',
+  'ing.packageLabel': 'Nombre del paquete', 'ing.packageQty': 'Cantidad', 'ing.removePackage': 'Eliminar paquete',
+  'ing.notes': 'Notas', 'ing.save': 'Guardar ingrediente', 'ing.delete': 'Eliminar…', 'ing.deleteAria': 'Eliminar {name}',
+  'ing.errEmpty': 'Escribe el nombre del ingrediente', 'ing.errDuplicate': 'Ya existe un ingrediente llamado “{name}”',
+  'ing.errMissing': 'Ese ingrediente ya no existe', 'ing.saved': 'Ingrediente guardado',
+  'ing.deleteTitle': '¿Eliminar este ingrediente?',
+  'ing.deleteText.one': '{name} se eliminará. 1 comida planificada o guardada lo usa.',
+  'ing.deleteText.other': '{name} se eliminará. {n} comidas planificadas o guardadas lo usan.',
+  'ing.deleteAction': 'Eliminar ingrediente', 'ing.deleted': 'Ingrediente eliminado',
+
+  'clear.title': '¿Borrar todas las comidas de esta semana?',
+  'clear.text': 'Las recetas guardadas, los ingredientes, la despensa y los ajustes semanales se mantendrán.',
+  'clear.action': 'Borrar plan semanal', 'clear.done': 'Plan de comidas semanal borrado',
+  'wipe.title': '¿Eliminar todos los ingredientes y la despensa?',
+  'wipe.text': 'Esto elimina las definiciones de ingredientes, los tamaños de paquete, las cantidades de la despensa y los básicos semanales. Descarga una copia antes si la necesitas.',
+  'wipe.action': 'Eliminar ingredientes y despensa', 'wipe.done': 'Ingredientes y despensa eliminados',
+
+  'theme.title': 'Tema', 'theme.intro': 'Elige un tema o crea una combinación personalizada.',
+  'theme.presets': 'Temas predefinidos', 'theme.custom': 'Tema personalizado', 'theme.main': 'Color principal',
+  'theme.accent': 'Color de acento', 'theme.light': 'Usar como tema claro', 'theme.dark': 'Usar como tema oscuro',
+  'theme.preview': 'Vista previa', 'theme.readable': 'Texto legible', 'theme.example': 'Botón de ejemplo',
+  'theme.accessibility': 'Detalles de accesibilidad', 'theme.selected': 'Tema {name} seleccionado',
+  'theme.customApplied': 'Tema personalizado aplicado', 'theme.contrast': 'Comprobación de contraste',
+  'theme.primary': 'Principal: {ratio}:1', 'theme.secondary': 'Secundario: {ratio}:1',
+  'theme.auto': 'Los colores del texto se eligen automáticamente.',
+  'theme.name.sunset': 'Atardecer', 'theme.name.espresso': 'Espresso', 'theme.name.sage': 'Salvia',
+  'theme.name.ocean': 'Océano', 'theme.name.berry': 'Frutos rojos', 'theme.name.slate': 'Pizarra',
+
+  'backup.title': '¿Restaurar esta copia?', 'backup.intro': 'Revisa la copia antes de reemplazar los datos de este dispositivo.',
+  'backup.restoreBtn': 'Restaurar esta copia', 'backup.date': 'Fecha de la copia', 'backup.unknownDate': 'Fecha no disponible',
+  'backup.ingredients': 'Ingredientes', 'backup.recipes': 'Recetas guardadas', 'backup.meals': 'Comidas en el plan semanal',
+  'backup.essentials': 'Básicos semanales',
+  'backup.older': 'Se detectó una copia antigua de MealPrep. Se actualizará al restaurar.',
+  'backup.invalid': 'Este archivo no es una copia válida de MealPrep. Tus datos actuales no se modificaron.',
+  'backup.restored': 'Datos de MealPrep restaurados correctamente',
+  'backup.restoreFailed': 'No se pudo restaurar la copia. Se conservaron tus datos actuales.',
+  'backup.downloaded': 'Copia de seguridad descargada',
+  'data.unreadable': 'No se pudieron leer los datos guardados. Se conservó una copia. Abre el menú para descargarla.',
+  'data.saveFailed': 'No se pudo guardar en este dispositivo. Descarga una copia ahora.',
+
+  'help.title': 'Ayuda', 'help.quickTitle': 'Inicio rápido',
+  'help.quick1': 'En Despensa, toca Ingredientes y agrega lo que compras y cocinas, con los tamaños de paquete.',
+  'help.quick2': 'En Plan, desactiva las comidas que no harás. Los horarios activos definen la meta semanal de porciones.',
+  'help.quick3': 'En Comidas, agrega comidas y elige ingredientes y porciones.',
+  'help.quick4': 'En Compras, revisa lo que falta. Marca los artículos al comprarlos y agrégalos a la despensa.',
+  'help.quick5': 'Después de cocinar, toca Cocinar y actualizar despensa.',
+  'help.installTitle': 'Instalar en Android',
+  'help.installText': 'Aloja esta carpeta en HTTPS, ábrela en Chrome o Edge y elige Instalar app. Tras la primera carga correcta, la app funciona sin conexión.',
+  'help.dataTitle': 'Datos y copias de seguridad',
+  'help.dataText': 'Los datos se guardan localmente en este navegador. Descarga copias de seguridad con regularidad. Borrar los datos del navegador puede eliminar los datos locales.',
+  'help.colorsTitle': 'Colores',
+  'help.colorsText': 'Elige un tema integrado o define colores principal y secundario personalizados. La app calcula superficies, texto, bordes y colores de acción legibles.',
+  'help.fullHelp': 'Abrir el archivo de ayuda completo', 'help.techDocs': 'Abrir la documentación técnica',
+
+  'type.Protein': 'Proteína', 'type.Carb': 'Carbohidrato', 'type.Hot Veggie': 'Vegetal caliente', 'type.Cold Veggie': 'Vegetal frío',
+  'type.Hot and Cold Veggie': 'Vegetal caliente y frío', 'type.Style': 'Estilo', 'type.Dressing': 'Aderezo',
+  'type.Dressing Ingredient': 'Ingrediente de aderezo', 'type.Weekly Essential': 'Básico semanal',
+};
+
+const DICT = { en, es };
+let lang = 'en';
+
+export function setLang(l) {
+  lang = l === 'es' ? 'es' : 'en';
+  document.documentElement.lang = lang;
+}
+
+export function t(key, params) {
+  const s = DICT[lang][key] ?? en[key];
+  if (s == null) return key;
+  return params ? s.replace(/\{(\w+)\}/g, (_, k) =&gt; params[k] ?? '') : s;
+}
+
+export const tn = (key, n, params) =&gt; t(`${key}.${n === 1 ? 'one' : 'other'}`, { n, ...params });
+export const tl = (key) =&gt; t(key).split('|');
+
+export function typeLabel(type) {
+  const k = 'type.' + type;
+  const v = t(k);
+  return v === k ? type : v;
+}
+
+/** Fills every element tagged with data-i18n, data-i18n-placeholder or data-i18n-aria. */
+export function applyStatic(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach((el) =&gt; { el.textContent = t(el.dataset.i18n); });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((el) =&gt; { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  root.querySelectorAll('[data-i18n-aria]').forEach((el) =&gt; { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+}
+</pre></details>
+<details><summary><code>js/logic.js</code> · 20440 characters</summary><pre>/*
+ * Pure data rules for MealPrep. No DOM, no storage, no globals.
+ * Every function takes the state object explicitly, so it can be tested in Node.
+ */
+
+export const TYPES = [
+  'Protein', 'Carb', 'Hot Veggie', 'Cold Veggie', 'Hot and Cold Veggie',
+  'Style', 'Dressing', 'Dressing Ingredient', 'Weekly Essential',
+];
+export const ESSENTIAL_TYPE = 'Weekly Essential';
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const SLOTS = ['Lunch', 'Dinner', 'Snack'];
+export const THEMES = ['sunset', 'espresso', 'sage', 'ocean', 'berry', 'slate'];
+export const BACKUP_FORMAT = 'MealPrep Planner backup';
+export const BACKUP_SCHEMA = 'mealprep.backup.v1'; // data-format marker, not a release name
+
+/* ---------- small helpers ---------- */
+
+let seq = 0;
+export const uid = () =&gt;
+  Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
+
+const str = (v) =&gt; (v == null ? '' : String(v).trim());
+const num = (v, d = 0) =&gt; { const n = +v; return Number.isFinite(n) ? n : d; };
+const nonneg = (v, d = 0) =&gt; Math.max(0, num(v, d));
+const strList = (v) =&gt; (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+const isHex = (v) =&gt; typeof v === 'string' &amp;&amp; /^#[0-9a-f]{6}$/i.test(v);
+export const lc = (s) =&gt; String(s ?? '').toLowerCase();
+const r6 = (n) =&gt; Math.round(n * 1e6) / 1e6;
+
+export const fmt = (n) =&gt; {
+  n = num(n);
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+};
+
+/* ---------- default state and migration ---------- */
+
+export function detectLang() {
+  const l = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  return l.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
+export function defaultMatrix() {
+  return Object.fromEntries(DAYS.map((d) =&gt; [d, { Lunch: true, Dinner: true, Snack: false }]));
+}
+
+export function defaultState(lang = detectLang()) {
+  return {
+    ingredients: [], saved: [], plan: [], checks: {}, recent: [], essentials: [],
+    theme: 'sunset', customTheme: null, lang: lang === 'es' ? 'es' : 'en',
+    matrix: defaultMatrix(),
+  };
+}
+
+function newEssentialIngredient(name) {
+  return { id: uid(), item: name, type: ESSENTIAL_TYPE, parent: '', q: 1, unit: 'unit', stock: 0, pkgs: [], notes: '' };
+}
+
+function normPkgs(i) {
+  if (Array.isArray(i.pkgs)) {
+    return i.pkgs
+      .filter((p) =&gt; p &amp;&amp; typeof p === 'object')
+      .map((p) =&gt; ({ label: str(p.label), qty: nonneg(p.qty) }))
+      .filter((p) =&gt; p.label || p.qty);
+  }
+  const out = [];
+  if (num(i.p1) &gt; 0) out.push({ label: str(i.l1) || 'Package', qty: num(i.p1) });
+  if (num(i.p2) &gt; 0) out.push({ label: str(i.l2) || 'Package', qty: num(i.p2) });
+  return out;
+}
+
+export function normMeal(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = {
+    ...m,
+    id: str(m.id) || uid(),
+    name: str(m.name),
+    protein: str(m.protein), carb: str(m.carb), style: str(m.style),
+    servings: Math.max(0, Math.round(num(m.servings, 1))),
+    cold: strList(m.cold ?? m.veggies), hot: strList(m.hot), dressings: strList(m.dressings),
+    open: m.open !== false,
+    source: m.source ? str(m.source) : null,
+    cooked: !!m.cooked,
+  };
+  out.custom = !!(m.custom &amp;&amp; out.name);
+  delete out.veggies;
+  return out;
+}
+
+/**
+ * Turns anything that looks like saved state (current, older, or hand-edited)
+ * into a complete, valid state object. Never throws on bad input.
+ */
+export function migrate(raw) {
+  const x = raw &amp;&amp; typeof raw === 'object' &amp;&amp; !Array.isArray(raw) ? raw : {};
+  const s = defaultState(x.lang === 'es' || x.lang === 'en' ? x.lang : detectLang());
+
+  const ct = x.customTheme;
+  if (ct &amp;&amp; isHex(ct.primary) &amp;&amp; isHex(ct.secondary)) {
+    s.customTheme = { primary: ct.primary, secondary: ct.secondary, mode: ct.mode === 'dark' ? 'dark' : 'light' };
+  }
+  s.theme = typeof x.theme === 'string' &amp;&amp; x.theme ? x.theme : x.dark ? 'espresso' : 'sunset';
+  if (s.theme === 'custom' ? !s.customTheme : !THEMES.includes(s.theme)) s.theme = 'sunset';
+
+  // Ingredients: unique ids, unique case-insensitive names.
+  const ids = new Set(), names = new Set();
+  for (const i of Array.isArray(x.ingredients) ? x.ingredients : []) {
+    if (!i || typeof i !== 'object') continue;
+    const base = str(i.item);
+    if (!base) continue;
+    let item = base, n = 2;
+    while (names.has(lc(item))) item = `${base} (${n++})`;
+    names.add(lc(item));
+    let id = str(i.id);
+    if (!id || ids.has(id)) id = uid();
+    ids.add(id);
+    const type = TYPES.includes(i.type) ? i.type : 'Protein';
+    s.ingredients.push({
+      id, item, type,
+      parent: type === 'Dressing Ingredient' ? str(i.parent) : '',
+      q: nonneg(i.q), unit: str(i.unit) || 'unit', stock: nonneg(i.stock),
+      pkgs: normPkgs(i), notes: str(i.notes),
+    });
+  }
+
+  // Weekly essentials are links to ingredients.
+  const linked = new Set();
+  for (const e of Array.isArray(x.essentials) ? x.essentials : []) {
+    if (!e || typeof e !== 'object') continue;
+    const name = str(e.name);
+    let ing = s.ingredients.find((i) =&gt; i.id === str(e.ingredientId)) ||
+              s.ingredients.find((i) =&gt; lc(i.item) === lc(name));
+    if (!ing) {
+      if (!name) continue;
+      ing = newEssentialIngredient(name);
+      s.ingredients.push(ing);
+    }
+    if (linked.has(ing.id)) continue;
+    linked.add(ing.id);
+    s.essentials.push({
+      id: str(e.id) || uid(), ingredientId: ing.id, name: ing.item,
+      qty: e.qty == null ? 1 : nonneg(e.qty, 1), needed: e.needed !== false,
+    });
+  }
+
+  s.plan = (Array.isArray(x.plan) ? x.plan : []).map(normMeal).filter(Boolean);
+  s.saved = (Array.isArray(x.saved) ? x.saved : Array.isArray(x.savedMeals) ? x.savedMeals : [])
+    .map(normMeal).filter(Boolean);
+  const savedIds = new Set(s.saved.map((m) =&gt; m.id));
+  s.recent = strList(x.recent).filter((id) =&gt; savedIds.has(id));
+
+  // Shopping checks are keyed by ingredient id. Older data used names.
+  if (x.checks &amp;&amp; typeof x.checks === 'object') {
+    for (const [k, v] of Object.entries(x.checks)) {
+      if (!v) continue;
+      const ing = s.ingredients.find((i) =&gt; i.id === k) || s.ingredients.find((i) =&gt; i.item === k);
+      if (ing) s.checks[ing.id] = true;
+    }
+  }
+
+  const mx = x.matrix &amp;&amp; typeof x.matrix === 'object' ? x.matrix : {};
+  for (const d of DAYS) {
+    s.matrix[d] = {};
+    for (const sl of SLOTS) {
+      s.matrix[d][sl] = mx[d] &amp;&amp; typeof mx[d][sl] === 'boolean' ? mx[d][sl] : sl !== 'Snack';
+    }
+  }
+  return s;
+}
+
+/* ---------- lookups ---------- */
+
+export const byId = (S, id) =&gt; S.ingredients.find((i) =&gt; i.id === id);
+export const byName = (S, name) =&gt; S.ingredients.find((i) =&gt; i.item === name);
+export const ofType = (S, type) =&gt; S.ingredients.filter((i) =&gt; i.type === type);
+export const veggies = (S, type) =&gt; S.ingredients.filter((i) =&gt; i.type === type || i.type === 'Hot and Cold Veggie');
+
+/* ---------- meals ---------- */
+
+const SHORT = {
+  'Chicken breast': 'Chicken', 'Lean ground turkey': 'Turkey',
+  'Salmon fillet': 'Salmon', 'Extra-firm tofu': 'Tofu',
+};
+
+export const isBlankMeal = (m) =&gt; !m.protein &amp;&amp; !m.carb &amp;&amp; !m.style &amp;&amp; !(m.custom &amp;&amp; m.name);
+
+export function autoName(m) {
+  const p = SHORT[m.protein] || m.protein || 'Meal', c = m.carb || '', st = m.style || '';
+  if (/rice/i.test(c)) return [st, p, 'Rice Bowl'].filter(Boolean).join(' ');
+  if (/quinoa|couscous/i.test(c)) return [st, p, c, 'Bowl'].filter(Boolean).join(' ');
+  if (/tortilla/i.test(c)) return [st, p, 'Wraps'].filter(Boolean).join(' ');
+  return [st, p, c].filter(Boolean).join(' ');
+}
+
+export const mealTitle = (m) =&gt; (m.custom &amp;&amp; m.name ? m.name : autoName(m));
+export const mealMeta = (m) =&gt;
+  [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].filter(Boolean).join(' · ');
+
+export function newMeal(base = {}) {
+  const { id, open, cooked, favorite, defaultServings, ...rest } = structuredClone(base);
+  return normMeal({ name: '', custom: false, servings: 1, ...rest, id: uid(), open: true, cooked: false });
+}
+
+export function duplicateMeal(S, id) {
+  const i = S.plan.findIndex((m) =&gt; m.id === id);
+  if (i &lt; 0) return null;
+  const copy = newMeal({ ...S.plan[i], source: null });
+  S.plan.splice(i + 1, 0, copy);
+  return copy;
+}
+
+/** Saves a planned meal as a reusable recipe. asNew=true always creates a new recipe. */
+export function saveMealAsRecipe(S, mealId, asNew = false) {
+  const m = S.plan.find((x) =&gt; x.id === mealId);
+  if (!m) return null;
+  const id = asNew || !m.source ? uid() : m.source;
+  const d = normMeal({ ...structuredClone(m), id, defaultServings: m.servings, source: null, open: false, cooked: false });
+  d.name = mealTitle(m);
+  d.custom = true;
+  const j = S.saved.findIndex((x) =&gt; x.id === id);
+  if (j &gt;= 0) { d.favorite = S.saved[j].favorite; S.saved[j] = d; } else S.saved.unshift(d);
+  m.source = id;
+  S.recent = [id, ...S.recent.filter((x) =&gt; x !== id)].slice(0, 10);
+  return d;
+}
+
+export function addSavedToPlan(S, recipeId) {
+  const r = S.saved.find((x) =&gt; x.id === recipeId);
+  if (!r) return null;
+  const m = newMeal({ ...r, servings: r.defaultServings || r.servings, source: r.id });
+  S.plan.push(m);
+  S.recent = [r.id, ...S.recent.filter((x) =&gt; x !== r.id)].slice(0, 10);
+  return m;
+}
+
+export function savedFilterCandidates(S, filter) {
+  if (filter === 'Protein' || filter === 'Carb' || filter === 'Style') return ofType(S, filter);
+  if (filter === 'Ingredient') return S.ingredients.filter((i) =&gt; i.type !== 'Style');
+  return [];
+}
+
+export function filterSaved(S, { query = '', filter = 'All', have = new Set() } = {}) {
+  const q = lc(query);
+  let rows = S.saved
+    .map((m) =&gt; ({ m, score: [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].filter((x) =&gt; have.has(x)).length }))
+    .filter(({ m }) =&gt; !q || lc(`${m.name} ${mealMeta(m)}`).includes(q));
+  if (filter === 'Favorites') rows = rows.filter(({ m }) =&gt; m.favorite);
+  if (filter === 'Recent') {
+    rows = rows.filter(({ m }) =&gt; S.recent.includes(m.id))
+      .sort((a, b) =&gt; S.recent.indexOf(a.m.id) - S.recent.indexOf(b.m.id));
+  }
+  if (have.size) rows = rows.filter((r) =&gt; r.score === have.size).sort((a, b) =&gt; a.m.name.localeCompare(b.m.name));
+  return rows;
+}
+
+/* ---------- planner ---------- */
+
+export const activePortions = (S) =&gt;
+  DAYS.reduce((n, d) =&gt; n + SLOTS.filter((sl) =&gt; S.matrix[d][sl]).length, 0);
+
+/** Meals that have not been cooked yet (whatever their servings). */
+export const openMeals = (S) =&gt; S.plan.filter((m) =&gt; !m.cooked);
+/** Meals that still need ingredients: not cooked and at least one serving. */
+export const isActiveMeal = (m) =&gt; !m.cooked &amp;&amp; m.servings &gt; 0;
+export const activeMeals = (S) =&gt; S.plan.filter(isActiveMeal);
+
+export function distributePortions(S, total = activePortions(S)) {
+  const meals = openMeals(S);
+  if (!meals.length) return false;
+  const base = Math.floor(total / meals.length), rem = total % meals.length;
+  meals.forEach((m, i) =&gt; { m.servings = base + (i &lt; rem ? 1 : 0); });
+  return true;
+}
+
+/* ---------- requirements, shopping, packages ---------- */
+
+/** One implementation used by both shopping and cooking. */
+export function requirementsFor(S, meals) {
+  const map = new Map();
+  const add = (x, q) =&gt; {
+    if (!x || !(q &gt; 0)) return;
+    const r = map.get(x.id) || { x, q: 0 };
+    r.q += q;
+    map.set(x.id, r);
+  };
+  for (const m of meals) {
+    const n = m.servings;
+    for (const name of [m.protein, m.carb, ...m.cold, ...m.hot]) {
+      if (!name) continue;
+      const x = byName(S, name);
+      if (x) add(x, x.q * n);
+    }
+    for (const parent of [m.style, ...m.dressings]) {
+      if (!parent) continue;
+      for (const c of S.ingredients) if (c.parent === parent) add(c, c.q * n);
+    }
+  }
+  return [...map.values()];
+}
+export const requirements = (S) =&gt; requirementsFor(S, activeMeals(S));
+
+/**
+ * Finds the package combination that covers `need` with the least waste,
+ * then the fewest packages. Work is bounded so odd package sizes cannot freeze the app.
+ */
+export function choosePacks(x, need) {
+  const options = (x.pkgs || []).filter((p) =&gt; p.qty &gt; 0);
+  if (!options.length || !(need &gt; 0)) return { configured: options.length &gt; 0, parts: [], leftover: 0, total: Math.max(0, need) };
+  const EPS = 1e-9;
+  let best = null, budget = 200000;
+  const counts = new Array(options.length).fill(0);
+
+  const consider = (total, count) =&gt; {
+    if (total + EPS &lt; need) return;
+    const left = Math.max(0, total - need);
+    if (!best || left &lt; best.left - EPS || (Math.abs(left - best.left) &lt;= EPS &amp;&amp; count &lt; best.count)) {
+      best = { left, count, counts: [...counts], total };
+    }
+  };
+  (function walk(i, total, count) {
+    if (budget &lt;= 0) return;
+    if (i === options.length) { budget--; consider(total, count); return; }
+    for (let k = 0; ; k++) {
+      counts[i] = k;
+      walk(i + 1, total + k * options[i].qty, count + k);
+      if (total + k * options[i].qty + EPS &gt;= need || budget &lt;= 0) break;
+    }
+    counts[i] = 0;
+  })(0, 0, 0);
+
+  if (!best) {
+    const k = Math.ceil(need / options[0].qty - EPS);
+    best = { left: k * options[0].qty - need, count: k, counts: options.map((_, i) =&gt; (i === 0 ? k : 0)), total: k * options[0].qty };
+  }
+  return {
+    configured: true,
+    parts: options.map((p, i) =&gt; ({ label: p.label, qty: p.qty, count: best.counts[i] })).filter((p) =&gt; p.count &gt; 0),
+    leftover: r6(best.left),
+    total: r6(best.total),
+  };
+}
+
+export const packText = (pack) =&gt;
+  pack.parts.map((p) =&gt; `${p.count} × ${p.label || fmt(p.qty)}`).join(' + ');
+
+/** Rows for the shopping list: meal requirements plus weekly defaults, minus pantry stock. */
+export function shoppingRows(S) {
+  const map = new Map();
+  for (const r of requirements(S)) map.set(r.x.id, { x: r.x, q: r.q, sources: new Set(['meals']) });
+  for (const e of S.essentials) {
+    if (!e.needed || !(e.qty &gt; 0)) continue;
+    const x = byId(S, e.ingredientId);
+    if (!x) continue;
+    const r = map.get(x.id) || { x, q: 0, sources: new Set() };
+    r.q += e.qty;
+    r.sources.add('essential');
+    map.set(x.id, r);
+  }
+  return [...map.values()]
+    .map((r) =&gt; ({ x: r.x, q: r.q, sources: [...r.sources], needed: r6(Math.max(0, r.q - r.x.stock)) }))
+    .filter((r) =&gt; r.needed &gt; 1e-9)
+    .map((r) =&gt; ({ ...r, pack: choosePacks(r.x, r.needed) }));
+}
+
+export function sortShoppingRows(rows, mode, checks = {}) {
+  const byName_ = (a, b) =&gt; a.x.item.localeCompare(b.x.item);
+  const copy = [...rows];
+  if (mode === 'name') return copy.sort(byName_);
+  if (mode === 'status') return copy.sort((a, b) =&gt; (!!checks[a.x.id] - !!checks[b.x.id]) || byName_(a, b));
+  return copy.sort((a, b) =&gt; a.x.type.localeCompare(b.x.type) || byName_(a, b));
+}
+
+/** Cooking uses up ingredients for every open meal, then marks those meals cooked. */
+export function applyCook(S) {
+  const meals = activeMeals(S);
+  const used = requirementsFor(S, meals);
+  for (const { x, q } of used) x.stock = r6(Math.max(0, x.stock - q));
+  for (const m of meals) m.cooked = true;
+  return { meals: meals.length, items: used.length };
+}
+
+/** Adds checked purchases to the pantry, including the leftover from whole packages. */
+export function receivePurchases(S) {
+  const rows = shoppingRows(S).filter((r) =&gt; S.checks[r.x.id]);
+  for (const r of rows) {
+    r.x.stock = r6(r.x.stock + r.needed + r.pack.leftover);
+    delete S.checks[r.x.id];
+  }
+  return rows.length;
+}
+
+export const pantryStep = (x) =&gt; (x.pkgs || []).find((p) =&gt; p.qty &gt; 0)?.qty || 1;
+export const setStock = (x, v) =&gt; { x.stock = r6(Math.max(0, num(v))); return x.stock; };
+
+/* ---------- ingredients ---------- */
+
+export function ingredientRefCount(S, name) {
+  return [...S.plan, ...S.saved].filter((m) =&gt;
+    [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].includes(name)).length;
+}
+
+function renameReferences(S, from, to) {
+  const swap = (v) =&gt; (v === from ? to : v);
+  for (const m of [...S.plan, ...S.saved]) {
+    for (const k of ['protein', 'carb', 'style']) m[k] = swap(m[k]);
+    m.cold = m.cold.map(swap); m.hot = m.hot.map(swap); m.dressings = m.dressings.map(swap);
+  }
+  for (const i of S.ingredients) if (i.parent === from) i.parent = to;
+}
+
+/** Creates (id=null) or updates an ingredient. Renames propagate to meals and sub-ingredients. */
+export function upsertIngredient(S, draft, id = null) {
+  const item = str(draft.item);
+  if (!item) return { error: 'empty' };
+  const clash = S.ingredients.find((i) =&gt; i.id !== id &amp;&amp; lc(i.item) === lc(item));
+  if (clash) return { error: 'duplicate', name: clash.item };
+  const type = TYPES.includes(draft.type) ? draft.type : 'Protein';
+  const fields = {
+    item, type,
+    parent: type === 'Dressing Ingredient' ? str(draft.parent) : '',
+    q: nonneg(draft.q), unit: str(draft.unit) || 'unit',
+    pkgs: (draft.pkgs || []).map((p) =&gt; ({ label: str(p.label), qty: nonneg(p.qty) })).filter((p) =&gt; p.label || p.qty),
+    notes: str(draft.notes),
+  };
+  if (!id) {
+    const x = { id: uid(), stock: 0, ...fields };
+    S.ingredients.push(x);
+    return { ok: true, id: x.id };
+  }
+  const x = byId(S, id);
+  if (!x) return { error: 'missing' };
+  const old = x.item;
+  Object.assign(x, fields);
+  if (old !== item) renameReferences(S, old, item);
+  for (const e of S.essentials) if (e.ingredientId === x.id) e.name = x.item;
+  return { ok: true, id };
+}
+
+export function deleteIngredient(S, id) {
+  const x = byId(S, id);
+  if (!x) return false;
+  S.ingredients = S.ingredients.filter((i) =&gt; i.id !== id);
+  S.essentials = S.essentials.filter((e) =&gt; e.ingredientId !== id);
+  delete S.checks[id];
+  for (const i of S.ingredients) if (i.parent === x.item) i.parent = '';
+  return true;
+}
+
+/* ---------- weekly essentials ---------- */
+
+export function addEssential(S, name) {
+  const n = str(name);
+  if (!n) return { status: 'empty' };
+  let x = S.ingredients.find((i) =&gt; lc(i.item) === lc(n));
+  if (!x) { x = newEssentialIngredient(n); S.ingredients.push(x); }
+  const existing = S.essentials.find((e) =&gt; e.ingredientId === x.id);
+  if (existing) { existing.needed = true; return { status: 'exists' }; }
+  S.essentials.push({ id: uid(), ingredientId: x.id, name: x.item, qty: 1, needed: true });
+  return { status: 'added' };
+}
+
+/** Removes the default. The auto-created ingredient goes too, unless it holds stock. */
+export function removeEssential(S, id) {
+  const e = S.essentials.find((x) =&gt; x.id === id);
+  if (!e) return false;
+  S.essentials = S.essentials.filter((x) =&gt; x.id !== id);
+  const x = byId(S, e.ingredientId);
+  if (x &amp;&amp; x.type === ESSENTIAL_TYPE &amp;&amp; x.stock === 0 &amp;&amp; !ingredientRefCount(S, x.item)) deleteIngredient(S, x.id);
+  return true;
+}
+
+/* ---------- backup ---------- */
+
+export function buildBackup(S) {
+  return {
+    format: BACKUP_FORMAT,
+    schemaVersion: BACKUP_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    data: {
+      lang: S.lang, theme: S.theme, customTheme: S.customTheme, matrix: S.matrix,
+      ingredients: S.ingredients, savedMeals: S.saved, currentMealPlan: S.plan,
+      weeklyEssentials: S.essentials, shoppingChecks: S.checks, recent: S.recent,
+    },
+  };
+}
+
+/** Reads current and older backup shapes. Throws Error('invalid') for anything else. */
+export function parseBackup(raw, current) {
+  if (raw &amp;&amp; raw.format === BACKUP_FORMAT &amp;&amp; raw.data &amp;&amp; typeof raw.data === 'object') {
+    const d = raw.data;
+    if (!Array.isArray(d.ingredients)) throw new Error('invalid');
+    return {
+      meta: { exportedAt: raw.exportedAt || null, legacy: false },
+      state: migrate({
+        ...current, lang: d.lang ?? current.lang, theme: d.theme ?? current.theme,
+        customTheme: d.customTheme ?? null, matrix: d.matrix, ingredients: d.ingredients,
+        saved: d.savedMeals, plan: d.currentMealPlan, essentials: d.weeklyEssentials,
+        checks: d.shoppingChecks, recent: d.recent,
+      }),
+    };
+  }
+  if (raw &amp;&amp; raw.schema === 'mealprep.ingredients.v1' &amp;&amp; Array.isArray(raw.ingredients)) {
+    return { meta: { legacy: true }, state: migrate({ ...current, ingredients: raw.ingredients }) };
+  }
+  if (raw &amp;&amp; typeof raw === 'object' &amp;&amp;
+      (Array.isArray(raw.ingredients) || Array.isArray(raw.saved) || Array.isArray(raw.savedMeals))) {
+    return {
+      meta: { legacy: true },
+      state: migrate({ ...current, ...raw, saved: raw.saved || raw.savedMeals || current.saved }),
+    };
+  }
+  throw new Error('invalid');
+}
+
+export const backupCounts = (s) =&gt; ({
+  ingredients: s.ingredients.length, recipes: s.saved.length, meals: s.plan.length, essentials: s.essentials.length,
+});
+</pre></details>
+<details><summary><code>js/main.js</code> · 5126 characters</summary><pre>/* Entry point: boots the app and wires menu, backup/restore, install and offline support. */
+import { S, load, save, commit, onChange, replaceState, readUnreadable } from './state.js';
+import { setLang, t } from './i18n.js';
+import { $, esc, toast, initDom, closeSheets } from './dom.js';
+import { applyTheme, initTheme, updatePreview } from './theme.js';
+import { renderAll, initUi, openPane } from './ui.js';
+import { buildBackup, parseBackup, backupCounts } from './logic.js';
+
+/* ---------- menu ---------- */
+
+const menu = $('#menu'), menuBack = $('#menuBack');
+function openMenu() { menu.classList.remove('hide'); menuBack.classList.remove('hide'); document.body.classList.add('overlayOpen'); }
+function closeMenu() { menu.classList.add('hide'); menuBack.classList.add('hide'); document.body.classList.remove('overlayOpen'); }
+
+function initMenu() {
+  $('#burger').onclick = () =&gt; (menu.classList.contains('hide') ? openMenu() : closeMenu());
+  menuBack.onclick = closeMenu;
+  $('#menuClose').onclick = closeMenu;
+  menu.addEventListener('click', (e) =&gt; { if (e.target.closest('button')) setTimeout(closeMenu, 0); });
+  $('#helpBtn').onclick = () =&gt; openPane('help');
+  document.addEventListener('keydown', (e) =&gt; {
+    if (e.key === 'Escape') { closeMenu(); closeSheets(); }
+  });
+  const toggleLang = () =&gt; { S.lang = S.lang === 'es' ? 'en' : 'es'; setLang(S.lang); commit(); };
+  $('#languageMenuBtn').onclick = toggleLang;
+  $('#quickLang').onclick = toggleLang;
+}
+
+/* ---------- backup and restore ---------- */
+
+let pendingBackup = null;
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() =&gt; URL.revokeObjectURL(url), 1000);
+}
+
+function initBackup() {
+  const stamp = () =&gt; new Date().toISOString().slice(0, 10);
+  $('#exp').onclick = () =&gt; {
+    download(`MealPrepPlanner_${stamp()}.json`, JSON.stringify(buildBackup(S), null, 2), 'application/json');
+    toast(t('backup.downloaded'));
+  };
+  $('#downloadUnreadable').onclick = () =&gt; {
+    const raw = readUnreadable();
+    if (raw) download(`MealPrepPlanner_unreadable_${stamp()}.txt`, raw, 'text/plain');
+  };
+  $('#restoreBtn').onclick = () =&gt; $('#imp').click();
+
+  $('#imp').onchange = async (e) =&gt; {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      pendingBackup = parseBackup(JSON.parse(await file.text()), S);
+    } catch {
+      pendingBackup = null;
+      return toast(t('backup.invalid'), 4000);
+    }
+    const c = backupCounts(pendingBackup.state), at = pendingBackup.meta.exportedAt;
+    $('#backupSummary').innerHTML =
+      `&lt;p&gt;&lt;strong&gt;${esc(t('backup.date'))}:&lt;/strong&gt; ${esc(at ? new Date(at).toLocaleString() : t('backup.unknownDate'))}&lt;/p&gt;` +
+      `&lt;p&gt;&lt;strong&gt;${esc(t('backup.ingredients'))}:&lt;/strong&gt; ${c.ingredients}&lt;br&gt;` +
+      `&lt;strong&gt;${esc(t('backup.recipes'))}:&lt;/strong&gt; ${c.recipes}&lt;br&gt;` +
+      `&lt;strong&gt;${esc(t('backup.meals'))}:&lt;/strong&gt; ${c.meals}&lt;br&gt;` +
+      `&lt;strong&gt;${esc(t('backup.essentials'))}:&lt;/strong&gt; ${c.essentials}&lt;/p&gt;` +
+      (pendingBackup.meta.legacy ? `&lt;p class="meta" style="white-space:normal"&gt;${esc(t('backup.older'))}&lt;/p&gt;` : '');
+    $('#backupPreview').showModal();
+  };
+  $('#backupCancel').onclick = () =&gt; { pendingBackup = null; $('#backupPreview').close(); };
+  $('#backupRestore').onclick = () =&gt; {
+    if (!pendingBackup) return;
+    const snapshot = structuredClone(S);
+    try {
+      replaceState(pendingBackup.state);
+      setLang(S.lang);
+      applyTheme();
+      renderAll();
+      save();
+      toast(t('backup.restored'));
+    } catch {
+      replaceState(snapshot);
+      setLang(S.lang);
+      applyTheme();
+      renderAll();
+      toast(t('backup.restoreFailed'), 4000);
+    }
+    pendingBackup = null;
+    $('#backupPreview').close();
+  };
+}
+
+/* ---------- install and offline ---------- */
+
+function initPwa() {
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) =&gt; {
+    e.preventDefault();
+    deferred = e;
+    $('#installBtn').classList.remove('hide');
+  });
+  $('#installBtn').onclick = async () =&gt; {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+    $('#installBtn').classList.add('hide');
+  };
+  const register = () =&gt; navigator.serviceWorker.register('./service-worker.js')
+    .catch((err) =&gt; console.warn('Offline support unavailable:', err.message));
+  if ('serviceWorker' in navigator) {
+    if (document.readyState === 'complete') register(); else window.addEventListener('load', register);
+  }
+}
+
+/* ---------- boot ---------- */
+
+const status = load();
+setLang(S.lang);
+initDom();
+initTheme();
+initUi();
+initMenu();
+initBackup();
+initPwa();
+onChange(() =&gt; { renderAll(); updatePreview(); });
+applyTheme();
+renderAll();
+if (status === 'upgraded') save();
+if (status === 'unreadable') toast(t('data.unreadable'), 7000);
+$('#downloadUnreadable').classList.toggle('hide', !readUnreadable());
+navigator.storage?.persist?.().catch(() =&gt; {});
+</pre></details>
+<details><summary><code>js/state.js</code> · 1878 characters</summary><pre>/*
+ * The single owner of application state.
+ * S is one live object. Change it, then call commit() to save and re-render.
+ */
+import { migrate } from './logic.js';
+import { toast } from './dom.js';
+import { t } from './i18n.js';
+
+export const STORAGE_KEY = 'mealprep.state';
+export const UNREADABLE_KEY = 'mealprep.state.unreadable';
+const OLDER_KEYS = ['mealprep.v13', 'mealprep.v12', 'mealprep.v11', 'mealprep.app.v2'];
+
+export const S = {};
+const listeners = [];
+let saveWarned = false;
+
+export function replaceState(next) {
+  for (const k of Object.keys(S)) delete S[k];
+  Object.assign(S, next);
+}
+
+export const onChange = (fn) =&gt; { listeners.push(fn); };
+
+/**
+ * Loads saved data. Returns 'ok', 'upgraded' (read from an older storage key),
+ * 'empty' (first run) or 'unreadable' (stored data was corrupt; a copy is kept).
+ */
+export function load() {
+  let raw = null, key = null;
+  try {
+    for (const k of [STORAGE_KEY, ...OLDER_KEYS]) {
+      const v = localStorage.getItem(k);
+      if (v) { raw = v; key = k; break; }
+    }
+  } catch { /* storage blocked: run with defaults */ }
+
+  if (!raw) { replaceState(migrate(null)); return 'empty'; }
+  try {
+    replaceState(migrate(JSON.parse(raw)));
+    return key === STORAGE_KEY ? 'ok' : 'upgraded';
+  } catch {
+    try { if (localStorage.getItem(UNREADABLE_KEY) !== raw) localStorage.setItem(UNREADABLE_KEY, raw); } catch { /* ignore */ }
+    replaceState(migrate(null));
+    return 'unreadable';
+  }
+}
+
+export function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+    return true;
+  } catch {
+    if (!saveWarned) { saveWarned = true; toast(t('data.saveFailed'), 5000); }
+    return false;
+  }
+}
+
+export function commit() {
+  save();
+  for (const fn of listeners) fn();
+}
+
+export function readUnreadable() {
+  try { return localStorage.getItem(UNREADABLE_KEY); } catch { return null; }
+}
+</pre></details>
+<details><summary><code>js/theme.js</code> · 5580 characters</summary><pre>/* Theme engine: presets come from CSS; custom themes derive readable colors from two inputs. */
+import { S, save } from './state.js';
+import { $, $$, toast, openSheet } from './dom.js';
+import { t } from './i18n.js';
+
+const hexRgb = (h) =&gt; {
+  h = h.replace('#', '');
+  if (h.length === 3) h = [...h].map((x) =&gt; x + x).join('');
+  const n = parseInt(h, 16);
+  return [(n &gt;&gt; 16) &amp; 255, (n &gt;&gt; 8) &amp; 255, n &amp; 255];
+};
+const lum = (h) =&gt; {
+  const c = hexRgb(h).map((v) =&gt; { v /= 255; return v &lt;= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const mix = (a, b, k) =&gt; {
+  const x = hexRgb(a), y = hexRgb(b);
+  return '#' + x.map((v, i) =&gt; Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('');
+};
+const contrast = (a, b) =&gt; {
+  const x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+const bestText = (bg) =&gt; (contrast(bg, '#172019') &gt;= contrast(bg, '#ffffff') ? '#172019' : '#ffffff');
+const ensureText = (bg, preferred, min = 4.5) =&gt; (contrast(bg, preferred) &gt;= min ? preferred : bestText(bg));
+const cssHex = (name, fallback) =&gt; {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
+};
+
+const OVERRIDES = ['--bg', '--card', '--ink', '--muted', '--line', '--a', '--soft', '--success', '--warning',
+  '--warning-bg', '--danger', '--on-primary', '--on-secondary', '--on-danger', '--on-success', '--focus',
+  '--disabled-bg', '--disabled-text'];
+
+function setCustomVars(primary, secondary, mode) {
+  const dark = mode === 'dark', r = document.documentElement.style;
+  const bg = dark ? mix(primary, '#000000', 0.78) : mix(secondary, '#ffffff', 0.82);
+  const card = dark ? mix(primary, '#000000', 0.64) : mix(secondary, '#ffffff', 0.94);
+  const ink = bestText(bg);
+  const muted = ensureText(bg, dark ? mix(ink, bg, 0.28) : mix(ink, bg, 0.38));
+  const line = dark ? mix(card, '#ffffff', 0.24) : mix(card, '#000000', 0.2);
+  const vars = {
+    '--bg': bg, '--card': card, '--ink': ink, '--muted': muted, '--line': line, '--a': primary, '--soft': secondary,
+    '--success': dark ? '#78c98b' : '#2e7d32', '--warning': dark ? '#ffd27a' : '#7a4d00',
+    '--warning-bg': dark ? '#3a2d00' : '#fff0c7', '--danger': dark ? '#ff8a93' : '#aa3340',
+  };
+  for (const [k, v] of Object.entries(vars)) r.setProperty(k, v);
+}
+
+function applySemanticTokens() {
+  const p = cssHex('--a', '#cd623c'), sec = cssHex('--soft', '#f5dfcd'), danger = cssHex('--danger', '#aa3340');
+  const success = cssHex('--success', '#2e7d32'), bg = cssHex('--bg', '#ffffff'), card = cssHex('--card', '#ffffff');
+  const ink = cssHex('--ink', '#172019'), r = document.documentElement.style;
+  const disabled = mix(card, ink, 0.14);
+  r.setProperty('--on-primary', bestText(p));
+  r.setProperty('--on-secondary', ensureText(sec, ink));
+  r.setProperty('--on-danger', bestText(danger));
+  r.setProperty('--on-success', bestText(success));
+  r.setProperty('--focus', contrast(bg, '#005fcc') &gt;= 3 ? '#005fcc' : bestText(bg));
+  r.setProperty('--disabled-bg', disabled);
+  r.setProperty('--disabled-text', ensureText(disabled, ink));
+}
+
+export function updatePreview() {
+  const p = $('#customPrimary').value, s2 = $('#customSecondary').value;
+  const onP = bestText(p), onS = bestText(s2), box = $('#themePreview');
+  box.style.background = s2;
+  box.style.setProperty('--preview-text', onS);
+  box.style.setProperty('--preview-muted', onS);
+  box.style.setProperty('--preview-button-text', onP);
+  box.querySelector('button').style.background = p;
+  $('#contrastStatus').innerHTML =
+    `&lt;strong&gt;${t('theme.contrast')}&lt;/strong&gt;` +
+    `&lt;span class="contrastPass"&gt;${t('theme.primary', { ratio: contrast(p, onP).toFixed(1) })}&lt;/span&gt;&lt;br&gt;` +
+    `&lt;span class="contrastPass"&gt;${t('theme.secondary', { ratio: contrast(s2, onS).toFixed(1) })}&lt;/span&gt;&lt;br&gt;` +
+    `&lt;span class="contrastAdjusted"&gt;${t('theme.auto')}&lt;/span&gt;`;
+}
+
+/** Applies S.theme to the page. Safe to call any time. */
+export function applyTheme() {
+  const root = document.documentElement;
+  OVERRIDES.forEach((v) =&gt; root.style.removeProperty(v));
+  const custom = S.theme === 'custom' &amp;&amp; S.customTheme;
+  if (custom) {
+    root.dataset.theme = '';
+    setCustomVars(S.customTheme.primary, S.customTheme.secondary, S.customTheme.mode);
+  } else {
+    root.dataset.theme = S.theme === 'sunset' ? '' : S.theme;
+  }
+  applySemanticTokens();
+  const primary = cssHex('--a', '#cd623c');
+  $('#themeMeta').content = primary;
+  $('#customPrimary').value = custom ? S.customTheme.primary : primary;
+  $('#customSecondary').value = custom ? S.customTheme.secondary : cssHex('--soft', '#f5dfcd');
+  $$('[data-theme]').forEach((b) =&gt; b.classList.toggle('on', b.dataset.theme === S.theme));
+  updatePreview();
+}
+
+export function initTheme() {
+  $('#themeMenuBtn').addEventListener('click', () =&gt; openSheet('themeSheet'));
+  $$('#themeSheet [data-theme]').forEach((b) =&gt; b.addEventListener('click', () =&gt; {
+    S.theme = b.dataset.theme;
+    applyTheme();
+    save();
+    toast(t('theme.selected', { name: b.textContent.trim() }));
+  }));
+  const useCustom = (mode) =&gt; {
+    S.customTheme = { primary: $('#customPrimary').value, secondary: $('#customSecondary').value, mode };
+    S.theme = 'custom';
+    applyTheme();
+    save();
+    toast(t('theme.customApplied'));
+  };
+  $('#customLight').onclick = () =&gt; useCustom('light');
+  $('#customDark').onclick = () =&gt; useCustom('dark');
+  $('#customPrimary').oninput = $('#customSecondary').oninput = updatePreview;
+}
+</pre></details>
+<details><summary><code>js/ui.js</code> · 28835 characters</summary><pre>/*
+ * Views and interaction. Reads state, renders it, and routes user actions to the
+ * operations in logic.js. State changes always go through commit() in state.js.
+ */
+import { S, commit, save } from './state.js';
+import {
+  TYPES, DAYS, SLOTS, ESSENTIAL_TYPE, fmt, lc, ofType, veggies, byId,
+  mealTitle, mealMeta, isBlankMeal, newMeal, duplicateMeal, saveMealAsRecipe, addSavedToPlan,
+  savedFilterCandidates, filterSaved, activePortions, openMeals, activeMeals,
+  distributePortions, shoppingRows, sortShoppingRows, packText, applyCook, receivePurchases,
+  pantryStep, setStock, ingredientRefCount, upsertIngredient, deleteIngredient,
+  addEssential, removeEssential,
+} from './logic.js';
+import { $, $$, esc, toast, confirmDo, openSheet, closeSheets } from './dom.js';
+import { t, tn, tl, typeLabel, applyStatic } from './i18n.js';
+
+/* ---------- view state (not saved) ---------- */
+
+let pane = 'week';
+let ingSort = 'name', ingFilter = '', shopSort = 'category';
+let savedFilter = 'All';
+const have = new Set();
+let editingId = null, packageDraft = [];
+
+const PANE_TITLES = { week: 'title.week', plan: 'title.plan', pantry: 'title.pantry', shop: 'title.shop', ings: 'title.ings', help: 'title.help' };
+const SAVED_FILTERS = ['All', 'Favorites', 'Recent', 'Protein', 'Carb', 'Style', 'Ingredient'];
+const UNITS = ['g', 'kg', 'oz', 'lb', 'ml', 'L', 'unit', 'serving', 'breast', 'tortilla'];
+
+/* ---------- navigation and chrome ---------- */
+
+export function openPane(id) {
+  pane = id;
+  $$('.pane').forEach((p) =&gt; p.classList.toggle('on', p.id === id));
+  $$('.navBtn').forEach((b) =&gt; b.classList.toggle('on', b.dataset.target === id));
+  window.scrollTo(0, 0);
+  updateChrome();
+}
+
+function updateChrome() {
+  $('#topTitle').textContent = t(PANE_TITLES[pane]);
+  $('#quickLang').textContent = S.lang === 'es' ? 'ES' : 'EN';
+}
+
+export function renderAll() {
+  applyStatic();
+  updateChrome();
+  renderWeek();
+  renderMeals();
+  renderPantry();
+  renderShopping();
+  renderEssentials();
+  renderIngredients();
+  renderSortBars();
+}
+
+/* ---------- weekly schedule ---------- */
+
+function renderWeek() {
+  const days = tl('days'), slots = tl('slots');
+  let html = '&lt;div class="schedule"&gt;&lt;b&gt;&lt;/b&gt;' + slots.map((x) =&gt; `&lt;b&gt;${esc(x)}&lt;/b&gt;`).join('');
+  DAYS.forEach((d, i) =&gt; {
+    html += `&lt;span class="day"&gt;${esc(days[i])}&lt;/span&gt;` + SLOTS.map((s, j) =&gt;
+      `&lt;button type="button" class="matrixBtn ${S.matrix[d][s] ? 'on' : ''}" data-day="${d}" data-slot="${s}" aria-pressed="${!!S.matrix[d][s]}"&gt;${esc(slots[j])}&lt;/button&gt;`).join('');
+  });
+  $('#weekGrid').innerHTML = html + '&lt;/div&gt;';
+
+  const open = openMeals(S), planned = open.reduce((n, m) =&gt; n + m.servings, 0);
+  $('#weekTotal').innerHTML =
+    `&lt;div&gt;&lt;strong&gt;${esc(tn('week.active', activePortions(S)))}&lt;/strong&gt;` +
+    `&lt;span&gt;${esc(t('week.planned', { n: planned, meals: open.length }))}&lt;/span&gt;&lt;/div&gt;` +
+    `&lt;button id="distributePortions" class="btn secondary" type="button" ${open.length ? '' : 'disabled'}&gt;${esc(t('week.distribute'))}&lt;/button&gt;`;
+}
+
+/* ---------- meals ---------- */
+
+function mealCard(m, i) {
+  const title = isBlankMeal(m) ? t('meals.fallback', { n: i + 1 }) : mealTitle(m);
+  const info = [mealMeta(m), tn('meals.servings', m.servings),
+    m.cooked ? t('meals.cooked') : m.servings === 0 ? t('meals.notCounted') : ''].filter(Boolean).join(' · ');
+
+  const pick = (key, type) =&gt; {
+    const list = ofType(S, type);
+    return `&lt;div class="field wide"&gt;&lt;label&gt;${esc(t('meals.' + key))}&lt;/label&gt;&lt;div class="selectorGroup" role="group" aria-label="${esc(t('meals.' + key))}"&gt;` +
+      (list.map((x) =&gt; `&lt;button type="button" class="selectorBtn ${m[key] === x.item ? 'on' : ''}" data-pick="${key}" data-v="${esc(x.item)}" data-id="${m.id}" aria-pressed="${m[key] === x.item}"&gt;${esc(x.item)}&lt;/button&gt;`).join('') ||
+        `&lt;span class="meta"&gt;${esc(t('meals.noneOfType', { type: typeLabel(type) }))}&lt;/span&gt;`) +
+      '&lt;/div&gt;&lt;/div&gt;';
+  };
+  const toggles = (key, list) =&gt; list.map((x) =&gt;
+    `&lt;button type="button" class="toggle ${m[key].includes(x.item) ? 'on' : ''}" data-t="${key}" data-v="${esc(x.item)}" data-id="${m.id}" aria-pressed="${m[key].includes(x.item)}"&gt;${esc(x.item)}&lt;/button&gt;`).join('') ||
+    `&lt;span class="meta"&gt;${esc(t('meals.nothingToChoose'))}&lt;/span&gt;`;
+
+  return `&lt;article class="card meal"&gt;&lt;button class="summary" type="button" data-open="${m.id}" aria-expanded="${m.open}"&gt;
+    &lt;strong&gt;${esc(title)}&lt;/strong&gt;&lt;span&gt;${m.open ? '⌃' : '⌄'}&lt;/span&gt;&lt;small&gt;${esc(info)}&lt;/small&gt;&lt;/button&gt;
+    &lt;div class="body ${m.open ? '' : 'hide'}"&gt;&lt;div class="grid"&gt;
+      &lt;div class="field wide"&gt;&lt;label&gt;${esc(t('meals.name'))}&lt;/label&gt;&lt;input data-k="name" data-id="${m.id}" value="${esc(m.custom ? m.name : mealTitle(m))}"&gt;&lt;/div&gt;
+      ${pick('protein', 'Protein')}${pick('carb', 'Carb')}${pick('style', 'Style')}
+      &lt;div class="field wide"&gt;&lt;label&gt;${esc(t('meals.servingsLabel'))}&lt;/label&gt;
+        &lt;div class="serves"&gt;
+          &lt;button type="button" class="serveBtn" data-dec="${m.id}" aria-label="${esc(t('meals.decrease'))}"&gt;−&lt;/button&gt;
+          &lt;input class="servingInput" type="number" min="0" step="1" value="${m.servings}" data-serv="${m.id}" aria-label="${esc(t('meals.servingsLabel'))}"&gt;
+          &lt;button type="button" class="serveBtn" data-inc="${m.id}" aria-label="${esc(t('meals.increase'))}"&gt;+&lt;/button&gt;
+          &lt;span class="servingHint"&gt;${esc(t('meals.portions'))}&lt;/span&gt;
+        &lt;/div&gt;&lt;/div&gt;
+      &lt;div class="field wide"&gt;&lt;label&gt;${esc(t('meals.dressings'))}&lt;/label&gt;&lt;div class="toggles"&gt;${toggles('dressings', ofType(S, 'Dressing'))}&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="field"&gt;&lt;label&gt;${esc(t('meals.cold'))}&lt;/label&gt;&lt;div class="toggles"&gt;${toggles('cold', veggies(S, 'Cold Veggie'))}&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="field"&gt;&lt;label&gt;${esc(t('meals.hot'))}&lt;/label&gt;&lt;div class="toggles"&gt;${toggles('hot', veggies(S, 'Hot Veggie'))}&lt;/div&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="actions"&gt;
+      &lt;button class="btn save" type="button" data-save="${m.id}"&gt;${esc(m.source ? t('meals.updateRecipe') : t('meals.saveRecipe'))}&lt;/button&gt;
+      &lt;button class="btn secondary" type="button" data-more="${m.id}" aria-label="${esc(t('meals.more'))}" aria-haspopup="true"&gt;⋯&lt;/button&gt;
+      &lt;div class="more hide" data-mm="${m.id}"&gt;
+        ${m.custom ? `&lt;button type="button" data-act="regen" data-id="${m.id}"&gt;${esc(t('meals.autoName'))}&lt;/button&gt;` : ''}
+        &lt;button type="button" data-act="dup" data-id="${m.id}"&gt;${esc(t('meals.duplicate'))}&lt;/button&gt;
+        ${m.source ? `&lt;button type="button" data-act="saveas" data-id="${m.id}"&gt;${esc(t('meals.saveAsNew'))}&lt;/button&gt;` : ''}
+        ${m.cooked ? `&lt;button type="button" data-act="uncook" data-id="${m.id}"&gt;${esc(t('meals.markNotCooked'))}&lt;/button&gt;` : ''}
+        &lt;button type="button" data-act="remove" data-id="${m.id}"&gt;${esc(t('meals.remove'))}&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;&lt;/div&gt;&lt;/article&gt;`;
+}
+
+function renderMeals() {
+  $('#meals').innerHTML = S.plan.length
+    ? S.plan.map(mealCard).join('')
+    : `&lt;div class="card empty"&gt;${esc(t('meals.empty'))}&lt;br&gt;&lt;button class="btn" type="button" data-action="addMeal"&gt;${esc(t('meals.addFirst'))}&lt;/button&gt;&lt;/div&gt;`;
+}
+
+function onMealsClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset, meal = (id) =&gt; S.plan.find((m) =&gt; m.id === id);
+  if (d.action === 'addMeal') return openSheet('addSheet');
+  if (d.open) { const m = meal(d.open); m.open = !m.open; return commit(); }
+  if (d.pick) { const m = meal(d.id); m[d.pick] = m[d.pick] === d.v ? '' : d.v; return commit(); }
+  if (d.t) {
+    const m = meal(d.id), a = m[d.t];
+    m[d.t] = a.includes(d.v) ? a.filter((x) =&gt; x !== d.v) : [...a, d.v];
+    return commit();
+  }
+  if (d.dec || d.inc) {
+    const m = meal(d.dec || d.inc);
+    m.servings = Math.max(0, m.servings + (d.dec ? -1 : 1));
+    return commit();
+  }
+  if (d.save) {
+    const m = meal(d.save), updating = !!m.source;
+    saveMealAsRecipe(S, d.save, false);
+    commit();
+    return toast(t(updating ? 'meals.recipeUpdated' : 'meals.recipeSaved'));
+  }
+  if (d.more) return $(`[data-mm="${d.more}"]`).classList.toggle('hide');
+  if (d.act) mealAction(d.act, meal(d.id));
+}
+
+function mealAction(act, m) {
+  if (!m) return;
+  if (act === 'regen') { m.name = ''; m.custom = false; return commit(); }
+  if (act === 'dup') { duplicateMeal(S, m.id); commit(); return toast(t('meals.duplicated')); }
+  if (act === 'saveas') { saveMealAsRecipe(S, m.id, true); commit(); return toast(t('meals.recipeSaved')); }
+  if (act === 'uncook') {
+    return confirmDo(t('meals.uncookTitle'), t('meals.uncookText'), () =&gt; { m.cooked = false; commit(); }, t('meals.markNotCooked'));
+  }
+  if (act === 'remove') {
+    confirmDo(t('meals.removeTitle'), t('meals.removeText'), () =&gt; {
+      S.plan = S.plan.filter((x) =&gt; x.id !== m.id);
+      commit();
+      toast(t('meals.removed'));
+    }, t('meals.removeAction'));
+  }
+}
+
+function onMealsChange(e) {
+  const el = e.target;
+  if (el.dataset.k === 'name') {
+    const m = S.plan.find((x) =&gt; x.id === el.dataset.id);
+    m.name = el.value.trim();
+    m.custom = !!m.name;
+    return commit();
+  }
+  if (el.dataset.serv) {
+    const m = S.plan.find((x) =&gt; x.id === el.dataset.serv);
+    m.servings = Math.max(0, Math.round(+el.value || 0));
+    commit();
+  }
+}
+
+/* ---------- add-meal and saved-recipe sheets ---------- */
+
+function showNewMeal() {
+  closeSheets();
+  commit();
+  $('#meals').lastElementChild?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderSaved() {
+  $('#savedFilters').innerHTML = SAVED_FILTERS.map((f) =&gt;
+    `&lt;button type="button" class="chip ${f === savedFilter ? 'on' : ''}" data-f="${f}"&gt;${esc(t('saved.f.' + f))}&lt;/button&gt;`).join('');
+  $('#have').innerHTML = savedFilterCandidates(S, savedFilter).map((x) =&gt;
+    `&lt;button type="button" class="toggle ${have.has(x.item) ? 'on' : ''}" data-h="${esc(x.item)}" aria-pressed="${have.has(x.item)}"&gt;${esc(x.item)}&lt;/button&gt;`).join('');
+  const rows = filterSaved(S, { query: $('#savedSearch').value, filter: savedFilter, have });
+  $('#savedList').innerHTML = rows.map(({ m, score }) =&gt;
+    `&lt;div class="listrow"&gt;&lt;strong&gt;&lt;button class="favorite" type="button" data-fav="${m.id}" aria-pressed="${!!m.favorite}" aria-label="${esc(t('saved.favorite'))}"&gt;${m.favorite ? '★' : '☆'}&lt;/button&gt;${esc(m.name)}&lt;/strong&gt;
+      &lt;span class="row"&gt;&lt;button class="btn secondary" type="button" data-use="${m.id}"&gt;${esc(t('saved.use'))}&lt;/button&gt;
+      &lt;button class="btn secondary" type="button" data-del="${m.id}" aria-label="${esc(t('saved.delete'))}"&gt;×&lt;/button&gt;&lt;/span&gt;
+      &lt;div class="meta"&gt;${score ? esc(t('saved.selected', { n: score, total: have.size })) + ' · ' : ''}${esc(mealMeta(m))}&lt;/div&gt;&lt;/div&gt;`).join('') ||
+    `&lt;div class="empty"&gt;${esc(t('saved.empty'))}&lt;/div&gt;`;
+}
+
+function onSavedClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.f) { savedFilter = d.f; have.clear(); return renderSaved(); }
+  if (d.h) { have.has(d.h) ? have.delete(d.h) : have.add(d.h); return renderSaved(); }
+  if (d.fav) {
+    const m = S.saved.find((x) =&gt; x.id === d.fav);
+    m.favorite = !m.favorite;
+    save();
+    return renderSaved();
+  }
+  if (d.use) {
+    addSavedToPlan(S, d.use);
+    toast(t('saved.added'));
+    return showNewMeal();
+  }
+  if (d.del) {
+    confirmDo(t('saved.deleteTitle'), t('saved.deleteText'), () =&gt; {
+      S.saved = S.saved.filter((x) =&gt; x.id !== d.del);
+      S.recent = S.recent.filter((x) =&gt; x !== d.del);
+      for (const m of S.plan) if (m.source === d.del) m.source = null;
+      save();
+      renderSaved();
+      renderMeals();
+      toast(t('saved.deleted'));
+    }, t('saved.deleteAction'));
+  }
+}
+
+/* ---------- pantry ---------- */
+
+function renderPantry() {
+  const q = lc($('#pantrySearch').value.trim());
+  const rows = S.ingredients
+    .filter((x) =&gt; !q || lc(`${x.item} ${x.type} ${typeLabel(x.type)}`).includes(q))
+    .sort((a, b) =&gt; a.type.localeCompare(b.type) || a.item.localeCompare(b.item));
+  let last = '';
+  $('#pantryList').innerHTML = rows.length ? rows.map((x) =&gt; {
+    const group = x.type !== last ? `&lt;div class="pantryGroup"&gt;${esc(typeLabel(x.type))}&lt;/div&gt;` : '';
+    last = x.type;
+    const pk = x.pkgs.find((p) =&gt; p.qty &gt; 0);
+    const pkg = pk ? `${pk.label || t('pantry.package')}: ${fmt(pk.qty)} ${x.unit}` : t('pantry.noPackage');
+    return `${group}&lt;div class="pantryRow" data-pantry-id="${x.id}"&gt;
+      &lt;div class="pantryName"&gt;&lt;strong&gt;${esc(x.item)}&lt;/strong&gt;&lt;small&gt;${esc(x.unit)} · ${esc(pkg)}&lt;/small&gt;&lt;/div&gt;
+      &lt;div class="stockStepper"&gt;
+        &lt;button type="button" data-stock-minus aria-label="${esc(t('pantry.less', { name: x.item }))}"&gt;−&lt;/button&gt;
+        &lt;input type="number" min="0" step="any" value="${fmt(x.stock)}" aria-label="${esc(t('pantry.quantity', { name: x.item }))}"&gt;
+        &lt;button type="button" data-stock-plus aria-label="${esc(t('pantry.more', { name: x.item }))}"&gt;+&lt;/button&gt;
+      &lt;/div&gt;&lt;/div&gt;`;
+  }).join('') : `&lt;div class="empty"&gt;${esc(t(S.ingredients.length ? 'pantry.noMatch' : 'pantry.empty'))}&lt;/div&gt;`;
+}
+
+function setPantryStock(row, compute) {
+  const x = byId(S, row.dataset.pantryId);
+  if (!x) return;
+  const input = row.querySelector('input');
+  setStock(x, compute(x, input));
+  input.value = fmt(x.stock);
+  save();
+  renderShopping();
+}
+
+function onPantryClick(e) {
+  const row = e.target.closest('[data-pantry-id]');
+  if (!row) return;
+  if (e.target.closest('[data-stock-minus]')) setPantryStock(row, (x) =&gt; x.stock - pantryStep(x));
+  if (e.target.closest('[data-stock-plus]')) setPantryStock(row, (x) =&gt; x.stock + pantryStep(x));
+}
+
+function onPantryChange(e) {
+  const row = e.target.closest('[data-pantry-id]');
+  if (row &amp;&amp; e.target.matches('input')) setPantryStock(row, (x, input) =&gt; input.value);
+}
+
+function cookMeals() {
+  const n = activeMeals(S).length;
+  if (!n) return toast(t('cook.none'));
+  confirmDo(t('cook.title'), tn('cook.text', n), () =&gt; {
+    applyCook(S);
+    commit();
+    toast(t('cook.done'));
+  }, t('cook.action'));
+}
+
+/* ---------- shopping ---------- */
+
+function renderShopping() {
+  const rows = sortShoppingRows(shoppingRows(S), shopSort, S.checks);
+  const box = $('#shopping');
+  if (!rows.length) { box.innerHTML = `&lt;div class="empty"&gt;${esc(t('shop.empty'))}&lt;/div&gt;`; return; }
+  let last = '', sep = false;
+  box.innerHTML = rows.map((r) =&gt; {
+    const done = !!S.checks[r.x.id];
+    let head = '';
+    if (shopSort === 'category' &amp;&amp; r.x.type !== last) head = `&lt;div class="shopGroup"&gt;${esc(typeLabel(r.x.type))}&lt;/div&gt;`;
+    if (shopSort === 'status' &amp;&amp; done &amp;&amp; !sep) { sep = true; head = `&lt;div class="divider"&gt;${esc(t('shop.inCart'))}&lt;/div&gt;`; }
+    last = r.x.type;
+    const pack = r.pack.configured
+      ? packText(r.pack) + (r.pack.leftover &gt; 0 ? ` · ${t('shop.left', { qty: fmt(r.pack.leftover), unit: r.x.unit })}` : '')
+      : t('shop.noPackage');
+    const sources = r.sources.map((s) =&gt; t('shop.src.' + s)).join(' + ');
+    return `${head}&lt;label class="shop ${done ? 'done' : ''}"&gt;&lt;input type="checkbox" data-buy="${r.x.id}" ${done ? 'checked' : ''}&gt;
+      &lt;span&gt;&lt;strong&gt;${esc(r.x.item)}&lt;/strong&gt; · ${fmt(r.needed)} ${esc(r.x.unit)}&lt;br&gt;&lt;small&gt;${esc(pack)} · ${esc(sources)}&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;`;
+  }).join('');
+}
+
+function onShoppingChange(e) {
+  const c = e.target.closest('[data-buy]');
+  if (!c) return;
+  if (c.checked) S.checks[c.dataset.buy] = true; else delete S.checks[c.dataset.buy];
+  save();
+  if (shopSort === 'status') renderShopping(); else c.closest('.shop').classList.toggle('done', c.checked);
+}
+
+function renderEssentials() {
+  $('#essentials').innerHTML = S.essentials.length ? S.essentials.map((e) =&gt; {
+    const x = byId(S, e.ingredientId);
+    return `&lt;div class="essentialRow"&gt;&lt;label&gt;&lt;input type="checkbox" data-essential-needed="${e.id}" ${e.needed ? 'checked' : ''}&gt;
+      &lt;span&gt;&lt;strong&gt;${esc(e.name)}&lt;/strong&gt;&lt;small&gt;${esc(typeLabel(x ? x.type : ESSENTIAL_TYPE))}&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+      &lt;input class="essentialQty" type="number" min="0" step="any" value="${fmt(e.qty)}" data-essential-qty="${e.id}" aria-label="${esc(t('essential.qtyFor', { name: e.name }))}"&gt;
+      &lt;button type="button" class="btn secondary removeEssential" data-essential-remove="${e.id}" aria-label="${esc(t('essential.remove', { name: e.name }))}"&gt;×&lt;/button&gt;&lt;/div&gt;`;
+  }).join('') : `&lt;div class="emptyCompact"&gt;${esc(t('essential.empty'))}&lt;/div&gt;`;
+}
+
+function onEssentialsChange(e) {
+  const el = e.target;
+  if (el.dataset.essentialNeeded) {
+    S.essentials.find((x) =&gt; x.id === el.dataset.essentialNeeded).needed = el.checked;
+    save();
+    renderShopping();
+  } else if (el.dataset.essentialQty) {
+    const ess = S.essentials.find((x) =&gt; x.id === el.dataset.essentialQty);
+    ess.qty = Math.max(0, +el.value || 0);
+    el.value = fmt(ess.qty);
+    save();
+    renderShopping();
+  }
+}
+
+function onEssentialsClick(e) {
+  const b = e.target.closest('[data-essential-remove]');
+  if (!b) return;
+  const ess = S.essentials.find((x) =&gt; x.id === b.dataset.essentialRemove);
+  if (!ess) return;
+  confirmDo(t('essential.removeTitle'), t('essential.removeText', { name: ess.name }), () =&gt; {
+    removeEssential(S, ess.id);
+    commit();
+    toast(t('essential.removed'));
+  }, t('essential.removeAction'));
+}
+
+function saveEssential() {
+  const res = addEssential(S, $('#essentialName').value);
+  if (res.status === 'empty') return toast(t('essential.errEmpty'));
+  closeSheets();
+  commit();
+  toast(t(res.status === 'exists' ? 'essential.exists' : 'essential.added'));
+}
+
+async function copyList() {
+  const rows = sortShoppingRows(shoppingRows(S), 'category', S.checks);
+  const text = rows.map((r) =&gt;
+    `${typeLabel(r.x.type)} | ${r.x.item}: ${fmt(r.needed)} ${r.x.unit}${r.pack.parts.length ? ` (${packText(r.pack)})` : ''}`).join('\n');
+  if (!text) return toast(t('shop.copyNothing'));
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('unavailable');
+    await navigator.clipboard.writeText(text);
+    toast(t('shop.copied'));
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* fall through to manual copy */ }
+    ta.remove();
+    if (ok) toast(t('shop.copied'));
+    else { prompt(t('shop.copyManual'), text); toast(t('shop.copyUnavailable')); }
+  }
+}
+
+/* ---------- ingredients ---------- */
+
+function renderIngredients() {
+  const q = lc($('#ingSearch').value.trim());
+  $('#ingredientTypeFilters').innerHTML = [['', t('ings.allTypes')], ...TYPES.map((x) =&gt; [x, typeLabel(x)])].map(([v, label]) =&gt;
+    `&lt;button type="button" class="selectorBtn ${ingFilter === v ? 'on' : ''}" data-filter-type="${esc(v)}" aria-pressed="${ingFilter === v}"&gt;${esc(label)}&lt;/button&gt;`).join('');
+  const rows = S.ingredients
+    .filter((x) =&gt; (!q || lc(`${x.item} ${x.type} ${typeLabel(x.type)}`).includes(q)) &amp;&amp; (!ingFilter || x.type === ingFilter))
+    .sort((a, b) =&gt; (ingSort === 'type' ? a.type.localeCompare(b.type) : 0) || a.item.localeCompare(b.item));
+  $('#ingList').innerHTML = rows.map((x) =&gt;
+    `&lt;div class="listrow"&gt;&lt;strong&gt;${esc(x.item)}&lt;/strong&gt;
+      &lt;span class="ingredientActions"&gt;&lt;button class="btn secondary" type="button" data-edit="${x.id}"&gt;${esc(t('common.edit'))}&lt;/button&gt;
+      &lt;button class="btn danger removeIngredient" type="button" data-remove="${x.id}" aria-label="${esc(t('ing.deleteAria', { name: x.item }))}"&gt;×&lt;/button&gt;&lt;/span&gt;
+      &lt;div class="meta"&gt;${esc(typeLabel(x.type))} · ${fmt(x.q)} ${esc(x.unit)} ${esc(t('ings.perServing'))}&lt;/div&gt;&lt;/div&gt;`).join('') ||
+    `&lt;div class="empty"&gt;${esc(t(S.ingredients.length ? 'ings.noMatch' : 'ings.empty'))}&lt;/div&gt;`;
+}
+
+function renderSortBars() {
+  $$('#ingredientSort button').forEach((b) =&gt; b.classList.toggle('on', b.dataset.sort === ingSort));
+  $$('#shoppingSort button').forEach((b) =&gt; b.classList.toggle('on', b.dataset.sort === shopSort));
+}
+
+function packageRowsHTML() {
+  return packageDraft.map((p, i) =&gt; `&lt;div class="pkgRow"&gt;
+    &lt;div class="field"&gt;&lt;label&gt;${esc(t('ing.packageLabel'))}&lt;/label&gt;&lt;input data-pkg-label="${i}" value="${esc(p.label || '')}"&gt;&lt;/div&gt;
+    &lt;div class="field"&gt;&lt;label&gt;${esc(t('ing.packageQty'))}&lt;/label&gt;&lt;input type="number" min="0" step="any" data-pkg-qty="${i}" value="${fmt(p.qty)}"&gt;&lt;/div&gt;
+    &lt;button type="button" class="btn danger" data-pkg-remove="${i}" aria-label="${esc(t('ing.removePackage'))}"&gt;×&lt;/button&gt;&lt;/div&gt;`).join('');
+}
+
+function openIngredient(id = null) {
+  editingId = id;
+  const x = id ? byId(S, id) : { item: '', type: 'Protein', parent: '', q: 1, unit: 'unit', pkgs: [], notes: '' };
+  if (!x) return;
+  packageDraft = structuredClone(x.pkgs);
+  $('#ingTitle').textContent = t(id ? 'ing.edit' : 'ing.new');
+  $('#ingForm').innerHTML = `
+    &lt;div class="field wide"&gt;&lt;label for="fi"&gt;${esc(t('ing.name'))}&lt;/label&gt;&lt;input id="fi" value="${esc(x.item)}" autocomplete="off"&gt;&lt;/div&gt;
+    &lt;div class="field wide"&gt;&lt;label&gt;${esc(t('ing.type'))}&lt;/label&gt;
+      &lt;div id="typeSelector" class="selectorGroup" role="group"&gt;${TYPES.map((v) =&gt;
+        `&lt;button type="button" data-type="${esc(v)}" class="selectorBtn ${x.type === v ? 'on' : ''}"&gt;${esc(typeLabel(v))}&lt;/button&gt;`).join('')}&lt;/div&gt;
+      &lt;input id="ft" type="hidden" value="${esc(x.type)}"&gt;&lt;/div&gt;
+    &lt;div class="field"&gt;&lt;label for="fq"&gt;${esc(t('ing.amount'))}&lt;/label&gt;&lt;input id="fq" type="number" step="any" min="0" value="${fmt(x.q)}"&gt;&lt;/div&gt;
+    &lt;div class="field wide"&gt;&lt;label for="fuText"&gt;${esc(t('ing.unit'))}&lt;/label&gt;
+      &lt;div id="unitSelector" class="selectorGroup" role="group"&gt;${UNITS.map((u) =&gt;
+        `&lt;button type="button" class="selectorBtn ${x.unit === u ? 'on' : ''}" data-unit="${u}"&gt;${u}&lt;/button&gt;`).join('')}&lt;/div&gt;
+      &lt;input id="fuText" value="${esc(x.unit)}" placeholder="${esc(t('ing.customUnit'))}"&gt;&lt;/div&gt;
+    &lt;div id="parent" class="field wide ${x.type === 'Dressing Ingredient' ? '' : 'hide'}"&gt;&lt;label for="fp"&gt;${esc(t('ing.parent'))}&lt;/label&gt;
+      &lt;select id="fp"&gt;&lt;option value=""&gt;${esc(t('common.none'))}&lt;/option&gt;${ofType(S, 'Dressing').map((d) =&gt;
+        `&lt;option value="${esc(d.item)}" ${d.item === x.parent ? 'selected' : ''}&gt;${esc(d.item)}&lt;/option&gt;`).join('')}&lt;/select&gt;&lt;/div&gt;
+    &lt;div class="field wide"&gt;&lt;div class="head"&gt;&lt;label&gt;${esc(t('ing.packages'))}&lt;/label&gt;
+      &lt;button id="addPackageSize" type="button" class="btn secondary"&gt;${esc(t('ing.addPackage'))}&lt;/button&gt;&lt;/div&gt;
+      &lt;div id="packageRows"&gt;${packageRowsHTML()}&lt;/div&gt;&lt;/div&gt;
+    &lt;div class="field wide"&gt;&lt;label for="fn"&gt;${esc(t('ing.notes'))}&lt;/label&gt;&lt;textarea id="fn"&gt;${esc(x.notes)}&lt;/textarea&gt;&lt;/div&gt;`;
+  $('#delIng').classList.toggle('hide', !id);
+  openSheet('ingSheet');
+}
+
+function onIngFormClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.type) {
+    $('#ft').value = b.dataset.type;
+    $$('#typeSelector button').forEach((x) =&gt; x.classList.toggle('on', x === b));
+    $('#parent').classList.toggle('hide', b.dataset.type !== 'Dressing Ingredient');
+  } else if (b.dataset.unit) {
+    $('#fuText').value = b.dataset.unit;
+    $$('#unitSelector button').forEach((x) =&gt; x.classList.toggle('on', x === b));
+  } else if (b.id === 'addPackageSize') {
+    packageDraft.push({ label: '', qty: 1 });
+    $('#packageRows').innerHTML = packageRowsHTML();
+  } else if (b.dataset.pkgRemove !== undefined) {
+    packageDraft.splice(+b.dataset.pkgRemove, 1);
+    $('#packageRows').innerHTML = packageRowsHTML();
+  }
+}
+
+function onIngFormInput(e) {
+  const el = e.target;
+  if (el.dataset.pkgLabel !== undefined) packageDraft[+el.dataset.pkgLabel].label = el.value;
+  else if (el.dataset.pkgQty !== undefined) packageDraft[+el.dataset.pkgQty].qty = Math.max(0, +el.value || 0);
+  else if (el.id === 'fuText') $$('#unitSelector button').forEach((x) =&gt; x.classList.toggle('on', x.dataset.unit === el.value.trim()));
+}
+
+function saveIngredient() {
+  const res = upsertIngredient(S, {
+    item: $('#fi').value, type: $('#ft').value, parent: $('#fp').value, q: $('#fq').value,
+    unit: $('#fuText').value, pkgs: packageDraft, notes: $('#fn').value,
+  }, editingId);
+  if (res.error === 'empty') return toast(t('ing.errEmpty'));
+  if (res.error === 'duplicate') return toast(t('ing.errDuplicate', { name: res.name }));
+  if (res.error) return toast(t('ing.errMissing'));
+  closeSheets();
+  commit();
+  toast(t('ing.saved'));
+}
+
+function removeIngredient(id) {
+  const x = byId(S, id);
+  if (!x) return;
+  const n = ingredientRefCount(S, x.item);
+  confirmDo(t('ing.deleteTitle'), tn('ing.deleteText', n, { name: x.item }), () =&gt; {
+    deleteIngredient(S, id);
+    closeSheets();
+    commit();
+    toast(t('ing.deleted'));
+  }, t('ing.deleteAction'));
+}
+
+/* ---------- data actions from the menu ---------- */
+
+export function clearWeek() {
+  confirmDo(t('clear.title'), t('clear.text'), () =&gt; {
+    S.plan = [];
+    S.checks = {};
+    commit();
+    toast(t('clear.done'));
+  }, t('clear.action'));
+}
+
+export function wipeIngredients() {
+  confirmDo(t('wipe.title'), t('wipe.text'), () =&gt; {
+    S.ingredients = [];
+    S.essentials = [];
+    S.checks = {};
+    commit();
+    toast(t('wipe.done'));
+  }, t('wipe.action'));
+}
+
+/* ---------- wiring ---------- */
+
+export function initUi() {
+  $$('.navBtn').forEach((b) =&gt; b.addEventListener('click', () =&gt; openPane(b.dataset.target)));
+  $('#manageItems').onclick = () =&gt; openPane('ings');
+  $('#backFromHelp').onclick = () =&gt; openPane('week');
+
+  // Schedule
+  $('#weekGrid').addEventListener('click', (e) =&gt; {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    S.matrix[b.dataset.day][b.dataset.slot] = !S.matrix[b.dataset.day][b.dataset.slot];
+    commit();
+  });
+  $('#weekTotal').addEventListener('click', (e) =&gt; {
+    if (!e.target.closest('#distributePortions')) return;
+    if (distributePortions(S)) { commit(); toast(t('week.distributed')); }
+  });
+  $('#resetWeek').onclick = () =&gt; {
+    for (const d of DAYS) for (const s of SLOTS) S.matrix[d][s] = s !== 'Snack';
+    commit();
+    toast(t('week.restored'));
+  };
+
+  // Meals
+  $('#add').onclick = () =&gt; openSheet('addSheet');
+  $('#meals').addEventListener('click', onMealsClick);
+  $('#meals').addEventListener('change', onMealsChange);
+  document.addEventListener('click', (e) =&gt; {
+    if (!e.target.closest('[data-more]') &amp;&amp; !e.target.closest('.more')) $$('.more').forEach((m) =&gt; m.classList.add('hide'));
+  });
+  $('#scratch').onclick = () =&gt; { S.plan.push(newMeal()); showNewMeal(); };
+  $('#savedChoice').onclick = () =&gt; { closeSheets(); openSheet('savedSheet'); renderSaved(); };
+  $('#savedSearch').oninput = renderSaved;
+  $('#savedSheet').addEventListener('click', onSavedClick);
+
+  // Pantry
+  $('#pantrySearch').oninput = renderPantry;
+  $('#pantryList').addEventListener('click', onPantryClick);
+  $('#pantryList').addEventListener('change', onPantryChange);
+  $('#cook').onclick = cookMeals;
+
+  // Shopping
+  $('#shopping').addEventListener('change', onShoppingChange);
+  $('#shoppingSort').addEventListener('click', (e) =&gt; {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    shopSort = b.dataset.sort;
+    renderSortBars();
+    renderShopping();
+  });
+  $('#receive').onclick = () =&gt; {
+    const n = receivePurchases(S);
+    if (!n) return toast(t('shop.checkFirst'));
+    commit();
+    toast(t('shop.received'));
+  };
+  $('#copy').onclick = copyList;
+  $('#uncheck').onclick = () =&gt; { S.checks = {}; commit(); };
+  $('#essentials').addEventListener('change', onEssentialsChange);
+  $('#essentials').addEventListener('click', onEssentialsClick);
+  $('#addEssential').onclick = () =&gt; { $('#essentialName').value = ''; openSheet('essentialSheet'); setTimeout(() =&gt; $('#essentialName').focus(), 50); };
+  $('#saveEssential').onclick = saveEssential;
+  $('#essentialName').onkeydown = (e) =&gt; { if (e.key === 'Enter') saveEssential(); };
+
+  // Ingredients
+  $('#ingSearch').oninput = renderIngredients;
+  $('#ingredientTypeFilters').addEventListener('click', (e) =&gt; {
+    const b = e.target.closest('[data-filter-type]');
+    if (!b) return;
+    ingFilter = b.dataset.filterType;
+    renderIngredients();
+  });
+  $('#ingredientSort').addEventListener('click', (e) =&gt; {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    ingSort = b.dataset.sort;
+    renderSortBars();
+    renderIngredients();
+  });
+  $('#newIng').onclick = () =&gt; openIngredient(null);
+  $('#ingList').addEventListener('click', (e) =&gt; {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.edit) openIngredient(b.dataset.edit);
+    else if (b.dataset.remove) removeIngredient(b.dataset.remove);
+  });
+  $('#ingForm').addEventListener('click', onIngFormClick);
+  $('#ingForm').addEventListener('input', onIngFormInput);
+  $('#saveIng').onclick = saveIngredient;
+  $('#delIng').onclick = () =&gt; { if (editingId) removeIngredient(editingId); };
+
+  $('#reset').onclick = clearWeek;
+  $('#wipe').onclick = wipeIngredients;
+}
+</pre></details>
+<details><summary><code>manifest.webmanifest</code> · 803 characters</summary><pre>{
+  "name": "Meal Prep &amp; Pantry Planner",
+  "short_name": "MealPrep",
+  "description": "Offline meal planning, pantry inventory, and shopping lists.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7f0",
+  "theme_color": "#568465",
+  "lang": "en",
+  "categories": ["food", "lifestyle", "productivity"],
+  "icons": [
+    {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-maskable-192.png","sizes":"192x192","type":"image/png","purpose":"maskable"},
+    {"src":"icons/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
+</pre></details>
+<details><summary><code>package.json</code> · 104 characters</summary><pre>{
+  "name": "mealprep",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
+</pre></details>
+<details><summary><code>service-worker.js</code> · 2053 characters</summary><pre>/*
+ * Offline support. Files are fetched from the network first, so a new deployment is
+ * picked up as soon as the device is online, and the cache is used only when the
+ * network is slow or unavailable. No version string is needed to publish updates.
+ */
+const CACHE = 'mealprep-offline';
+const NETWORK_TIMEOUT_MS = 4000;
+const ASSETS = [
+  './', './index.html', './manifest.webmanifest',
+  './css/app.css', './css/themes.css', './css/mobile.css',
+  './js/main.js', './js/ui.js', './js/logic.js', './js/state.js', './js/i18n.js', './js/dom.js', './js/theme.js',
+  './docs/HELP.html', './docs/ARCHITECTURE.html',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png',
+];
+
+self.addEventListener('install', (event) =&gt; {
+  event.waitUntil(caches.open(CACHE).then((c) =&gt; c.addAll(ASSETS)).then(() =&gt; self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) =&gt; {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) =&gt; Promise.all(keys.filter((k) =&gt; k !== CACHE).map((k) =&gt; caches.delete(k))))
+      .then(() =&gt; self.clients.claim()),
+  );
+});
+
+function networkFirst(request) {
+  return caches.open(CACHE).then((cache) =&gt; {
+    // 'no-cache' makes the browser revalidate with the server instead of trusting its own HTTP cache.
+    const network = fetch(request, { cache: 'no-cache' }).then((response) =&gt; {
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    });
+    const timeout = new Promise((_, reject) =&gt; setTimeout(() =&gt; reject(new Error('timeout')), NETWORK_TIMEOUT_MS));
+    return Promise.race([network, timeout]).catch(() =&gt;
+      cache.match(request, { ignoreSearch: request.mode === 'navigate' })
+        .then((hit) =&gt; hit || (request.mode === 'navigate' ? cache.match('./index.html') : null) || network));
+  });
+}
+
+self.addEventListener('fetch', (event) =&gt; {
+  const { request } = event;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(networkFirst(request));
+});
+</pre></details>
+<details><summary><code>tests/logic.test.mjs</code> · 8839 characters</summary><pre>import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  migrate, defaultState, requirements, shoppingRows, choosePacks, packText, applyCook, receivePurchases,
+  upsertIngredient, deleteIngredient, addEssential, removeEssential, newMeal, saveMealAsRecipe,
+  duplicateMeal, distributePortions, buildBackup, parseBackup, filterSaved, addSavedToPlan,
+} from '../js/logic.js';
+
+const ing = (o) =&gt; ({ item: 'X', type: 'Protein', q: 1, unit: 'g', stock: 0, pkgs: [], ...o });
+function sample() {
+  return migrate({
+    ingredients: [
+      ing({ id: 'c', item: 'Chicken breast', q: 150, pkgs: [{ label: 'Tray', qty: 500 }] }),
+      ing({ id: 'r', item: 'Rice', type: 'Carb', q: 80, pkgs: [{ label: 'Bag', qty: 1000 }] }),
+      ing({ id: 'b', item: 'Broccoli', type: 'Hot Veggie', q: 100 }),
+      ing({ id: 'd', item: 'Ranch', type: 'Dressing', q: 1, unit: 'tbsp' }),
+      ing({ id: 'bm', item: 'Buttermilk', type: 'Dressing Ingredient', parent: 'Ranch', q: 2, unit: 'tbsp' }),
+    ],
+    plan: [{ id: 'm1', protein: 'Chicken breast', carb: 'Rice', hot: ['Broccoli'], dressings: ['Ranch'], servings: 4 }],
+  });
+}
+const need = (S) =&gt; Object.fromEntries(shoppingRows(S).map((r) =&gt; [r.x.item, r.needed]));
+
+test('requirements multiply by servings and expand dressing sub-ingredients', () =&gt; {
+  assert.deepEqual(need(sample()), { 'Chicken breast': 600, Rice: 320, Broccoli: 400, Buttermilk: 8 });
+});
+
+test('pantry stock reduces what is needed', () =&gt; {
+  const S = sample(); S.ingredients[0].stock = 600;
+  assert.equal(need(S)['Chicken breast'], undefined);
+});
+
+test('cooking deducts stock, marks meals cooked, and does not re-add them to shopping', () =&gt; {
+  const S = sample(); S.ingredients[0].stock = 600;
+  const r = applyCook(S);
+  assert.equal(r.meals, 1);
+  assert.equal(S.ingredients[0].stock, 0);
+  assert.equal(S.plan[0].cooked, true);
+  assert.deepEqual(need(S), {});
+  assert.equal(applyCook(S).meals, 0);           // cooking twice does nothing
+});
+
+test('renaming a dressing carries its sub-ingredients and the meals along', () =&gt; {
+  const S = sample();
+  const res = upsertIngredient(S, { item: 'Ranch Dressing', type: 'Dressing', q: 1, unit: 'tbsp' }, 'd');
+  assert.ok(res.ok);
+  assert.deepEqual(S.plan[0].dressings, ['Ranch Dressing']);
+  assert.equal(S.ingredients.find((i) =&gt; i.id === 'bm').parent, 'Ranch Dressing');
+  assert.equal(need(S).Buttermilk, 8);
+});
+
+test('duplicate ingredient names are rejected (case-insensitive) and empty names too', () =&gt; {
+  const S = sample();
+  assert.equal(upsertIngredient(S, { item: 'rice', type: 'Carb' }).error, 'duplicate');
+  assert.equal(upsertIngredient(S, { item: '  ', type: 'Carb' }).error, 'empty');
+  assert.ok(upsertIngredient(S, { item: 'Rice', type: 'Carb', q: 90 }, 'r').ok);   // editing itself is fine
+});
+
+test('migrate makes duplicate names unique and fixes bad data without throwing', () =&gt; {
+  const S = migrate({ ingredients: [ing({ item: 'Rice' }), ing({ item: 'rice' }), null, { item: '' }, 5], plan: [null, { servings: 'x' }] });
+  assert.deepEqual(S.ingredients.map((i) =&gt; i.item), ['Rice', 'rice (2)']);
+  assert.equal(S.plan.length, 1);
+  assert.equal(S.plan[0].servings, 1);
+  assert.doesNotThrow(() =&gt; migrate('garbage'));
+  assert.doesNotThrow(() =&gt; migrate(null));
+});
+
+test('shopping checks migrate from names to ids and survive renames', () =&gt; {
+  const S = migrate({ ingredients: [ing({ id: 'r', item: 'Rice', type: 'Carb' })], checks: { Rice: true, ghost: true } });
+  assert.deepEqual(S.checks, { r: true });
+  const T = sample(); T.checks.r = true;
+  upsertIngredient(T, { item: 'Basmati', type: 'Carb', q: 80 }, 'r');
+  assert.equal(T.checks.r, true);
+});
+
+test('weekly essentials: add, merge into shopping, quantity 0 is kept, remove cleans up', () =&gt; {
+  const S = sample();
+  assert.equal(addEssential(S, 'Milk').status, 'added');
+  assert.equal(addEssential(S, 'milk').status, 'exists');
+  assert.equal(need(S).Milk, 1);
+  S.essentials[0].qty = 0;
+  assert.equal(migrate(S).essentials[0].qty, 0);
+  assert.equal(need(S).Milk, undefined);
+  removeEssential(S, S.essentials[0].id);
+  assert.equal(S.ingredients.some((i) =&gt; i.item === 'Milk'), false);
+});
+
+test('removing an essential keeps its ingredient when there is stock', () =&gt; {
+  const S = sample(); addEssential(S, 'Eggs'); S.ingredients.find((i) =&gt; i.item === 'Eggs').stock = 6;
+  removeEssential(S, S.essentials[0].id);
+  assert.ok(S.ingredients.some((i) =&gt; i.item === 'Eggs'));
+});
+
+test('deleting an ingredient removes its essential link, check, and orphans nothing silently', () =&gt; {
+  const S = sample(); addEssential(S, 'Milk'); S.checks[S.ingredients.at(-1).id] = true;
+  deleteIngredient(S, S.ingredients.at(-1).id);
+  assert.equal(S.essentials.length, 0);
+  assert.deepEqual(S.checks, {});
+  deleteIngredient(S, 'd');
+  assert.equal(S.ingredients.find((i) =&gt; i.id === 'bm').parent, '');
+});
+
+test('choosePacks minimises waste, then package count', () =&gt; {
+  const x = { pkgs: [{ label: 'Small', qty: 250 }, { label: 'Big', qty: 1000 }] };
+  const p = choosePacks(x, 1100);
+  assert.equal(packText(p), '1 × Small + 1 × Big');
+  assert.equal(p.leftover, 150);
+  assert.equal(choosePacks({ pkgs: [] }, 10).configured, false);
+  assert.equal(choosePacks({ pkgs: [{ label: 'A', qty: 500 }] }, 500).leftover, 0);
+});
+
+test('choosePacks stays fast with awkward package sizes', () =&gt; {
+  const t = Date.now();
+  const p = choosePacks({ pkgs: [{ label: 'a', qty: 1 }, { label: 'b', qty: 2 }, { label: 'c', qty: 3 }] }, 100000);
+  assert.ok(Date.now() - t &lt; 1500);
+  assert.ok(p.total &gt;= 100000);
+});
+
+test('receiving purchases credits whole packages, including leftover', () =&gt; {
+  const S = sample(); S.checks.r = true;
+  assert.equal(receivePurchases(S), 1);
+  assert.equal(S.ingredients.find((i) =&gt; i.id === 'r').stock, 1000);
+  assert.deepEqual(S.checks, {});
+  assert.equal(need(S).Rice, undefined);
+});
+
+test('saving a recipe again keeps its favourite flag; save-as-new creates another', () =&gt; {
+  const S = sample();
+  const d = saveMealAsRecipe(S, 'm1');
+  d.favorite = true;
+  const again = saveMealAsRecipe(S, 'm1');
+  assert.equal(again.id, d.id);
+  assert.equal(S.saved[0].favorite, true);
+  assert.equal(S.saved.length, 1);
+  const other = saveMealAsRecipe(S, 'm1', true);
+  assert.notEqual(other.id, d.id);
+  assert.equal(S.saved.length, 2);
+});
+
+test('duplicate meal inserts a copy after the original without a recipe link', () =&gt; {
+  const S = sample(); saveMealAsRecipe(S, 'm1');
+  const copy = duplicateMeal(S, 'm1');
+  assert.equal(S.plan.length, 2);
+  assert.equal(S.plan[1].id, copy.id);
+  assert.equal(copy.source, null);
+});
+
+test('adding a saved recipe to the plan uses its default servings and updates Recent', () =&gt; {
+  const S = sample(); const d = saveMealAsRecipe(S, 'm1'); S.recent = [];
+  const m = addSavedToPlan(S, d.id);
+  assert.equal(m.servings, 4);
+  assert.equal(m.source, d.id);
+  assert.deepEqual(S.recent, [d.id]);
+  assert.equal(filterSaved(S, { filter: 'Recent' }).length, 1);
+});
+
+test('distribute spreads portions over uncooked meals only', () =&gt; {
+  const S = sample(); S.plan.push(newMeal({ protein: 'Chicken breast' }), newMeal({ protein: 'Chicken breast' }));
+  S.plan[0].cooked = true;
+  assert.ok(distributePortions(S, 9));
+  assert.deepEqual(S.plan.map((m) =&gt; m.servings), [4, 5, 4]);
+});
+
+test('a meal with zero servings contributes nothing', () =&gt; {
+  const S = sample(); S.plan[0].servings = 0;
+  assert.deepEqual(need(S), {});
+});
+
+test('backup round-trips and older shapes are still accepted', () =&gt; {
+  const S = sample(); addEssential(S, 'Milk'); S.ingredients[0].stock = 42;
+  const back = parseBackup(JSON.parse(JSON.stringify(buildBackup(S))), defaultState());
+  assert.equal(back.state.ingredients[0].stock, 42);
+  assert.equal(back.state.essentials.length, 1);
+  assert.equal(back.state.plan.length, 1);
+  const legacy = parseBackup({ schema: 'mealprep.v13', ingredients: [{ item: 'Rice', type: 'Carb', q: 1, unit: 'g', p1: 500, l1: 'Bag' }], checks: { Rice: true } }, defaultState());
+  assert.deepEqual(legacy.state.ingredients[0].pkgs, [{ label: 'Bag', qty: 500 }]);
+  assert.equal(Object.keys(legacy.state.checks).length, 1);
+  assert.throws(() =&gt; parseBackup({ hello: 1 }, defaultState()), /invalid/);
+  assert.throws(() =&gt; parseBackup(null, defaultState()), /invalid/);
+  assert.throws(() =&gt; parseBackup({ format: 'MealPrep Planner backup', data: {} }, defaultState()), /invalid/);
+});
+
+test('themes: unknown or incomplete custom themes fall back safely', () =&gt; {
+  assert.equal(migrate({ theme: 'custom' }).theme, 'sunset');
+  assert.equal(migrate({ theme: 'nope' }).theme, 'sunset');
+  assert.equal(migrate({ theme: 'custom', customTheme: { primary: '#112233', secondary: '#ddeeff', mode: 'dark' } }).theme, 'custom');
+  assert.equal(migrate({ dark: true }).theme, 'espresso');
+});
+</pre></details>
+<details><summary><code>tools/build-source-bundle.mjs</code> · 4172 characters</summary><pre>/*
+ * Builds docs/MealPrep_SourceBundle.html: one self-contained page holding every text
+ * source file with its original relative path, plus a checksum inventory of binary assets.
+ * Upload that single file to an AI assistant when requesting future changes.
+ *
+ * Run from the project folder:  node tools/build-source-bundle.mjs
+ * Run it last, after every other file is final. The bundle excludes itself.
+ */
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, relative, extname, dirname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = 'docs/MealPrep_SourceBundle.html';
+const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.md', '.webmanifest', '.txt']);
+const SKIP = new Set(['node_modules', '.git']);
+
+const files = [];
+(function walk(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP.has(e.name)) continue;
+    const full = join(dir, e.name);
+    if (e.isDirectory()) walk(full);
+    else files.push(relative(root, full).split(sep).join('/'));
+  }
+})(root);
+files.sort();
+
+const esc = (s) =&gt; s.replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');
+const text = files.filter((f) =&gt; f !== OUT &amp;&amp; TEXT.has(extname(f)));
+const binary = files.filter((f) =&gt; f !== OUT &amp;&amp; !TEXT.has(extname(f)));
+
+const inventory = binary.map((f) =&gt; {
+  const b = readFileSync(join(root, f));
+  return `&lt;li&gt;&lt;code&gt;${esc(f)}&lt;/code&gt; · ${b.length} bytes · SHA-256 &lt;code&gt;${createHash('sha256').update(b).digest('hex')}&lt;/code&gt;&lt;/li&gt;`;
+}).join('');
+
+const sections = text.map((f) =&gt; {
+  const body = readFileSync(join(root, f), 'utf8');
+  return `&lt;details&gt;&lt;summary&gt;&lt;code&gt;${esc(f)}&lt;/code&gt; · ${body.length} characters&lt;/summary&gt;&lt;pre&gt;${esc(body)}&lt;/pre&gt;&lt;/details&gt;`;
+}).join('\n');
+
+const html = `&lt;!doctype html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;MealPrep Source Bundle&lt;/title&gt;
+&lt;style&gt;body{max-width:1000px;margin:auto;padding:20px;font:15px/1.5 system-ui;background:#f4f7f0;color:#243128}pre{overflow:auto;padding:12px;background:#fff;border:1px solid #ccd8cb;border-radius:8px;font:12px/1.45 ui-monospace,monospace}summary{cursor:pointer;padding:6px 0;font-weight:700}.note{padding:10px;background:#e7eee4;border-left:4px solid #568465}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;header&gt;&lt;h1&gt;MealPrep Source Bundle&lt;/h1&gt;
+&lt;p&gt;&lt;strong&gt;Generated:&lt;/strong&gt; ${new Date().toISOString().slice(0, 10)}&lt;br&gt;&lt;strong&gt;Text files:&lt;/strong&gt; ${text.length}&lt;br&gt;&lt;strong&gt;Binary assets:&lt;/strong&gt; ${binary.length}&lt;/p&gt;
+&lt;p class="note"&gt;Upload this single file when requesting future changes. Every section keeps the original relative path. The bundle excludes itself to avoid recursive embedding.&lt;/p&gt;
+&lt;button type="button" id="expand"&gt;Expand all files&lt;/button&gt; &lt;button type="button" id="collapse"&gt;Collapse all files&lt;/button&gt;&lt;/header&gt;
+&lt;section&gt;&lt;h2&gt;Release instructions&lt;/h2&gt;&lt;ol&gt;
+&lt;li&gt;Treat the path in each section heading as authoritative and keep the folder structure.&lt;/li&gt;
+&lt;li&gt;Keep binary assets at the paths listed below unless replacement images are supplied.&lt;/li&gt;
+&lt;li&gt;Run &lt;code&gt;node --test&lt;/code&gt; and keep it passing. Add a key to both languages in &lt;code&gt;js/i18n.js&lt;/code&gt; for any new text.&lt;/li&gt;
+&lt;li&gt;Add any new JavaScript, CSS or doc file to &lt;code&gt;ASSETS&lt;/code&gt; in &lt;code&gt;service-worker.js&lt;/code&gt;. No cache name or version string needs changing.&lt;/li&gt;
+&lt;li&gt;Record version numbers only in &lt;code&gt;README.md&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Regenerate this bundle last with &lt;code&gt;node tools/build-source-bundle.mjs&lt;/code&gt;.&lt;/li&gt;&lt;/ol&gt;&lt;/section&gt;
+&lt;section&gt;&lt;h2&gt;Binary asset inventory&lt;/h2&gt;&lt;ul&gt;${inventory}&lt;/ul&gt;&lt;/section&gt;
+&lt;section&gt;&lt;h2&gt;Embedded text source&lt;/h2&gt;
+${sections}&lt;/section&gt;
+&lt;script&gt;document.getElementById('expand').onclick=()=&gt;document.querySelectorAll('details').forEach(d=&gt;d.open=true);document.getElementById('collapse').onclick=()=&gt;document.querySelectorAll('details').forEach(d=&gt;d.open=false);&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;`;
+
+writeFileSync(join(root, OUT), html);
+console.log(`Wrote ${OUT}: ${text.length} text files, ${binary.length} binary assets.`);
+</pre></details></section>
+<script>document.getElementById('expand').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=true);document.getElementById('collapse').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=false);</script>
+</body></html>

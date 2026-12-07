@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MealPrep Help</title><style>body{max-width:850px;margin:auto;padding:24px;font:16px/1.55 system-ui;background:#f4f7f0;color:#243128}main{background:#fff;padding:24px;border-radius:16px}h1,h2{color:#365f43}code,pre{background:#e7eee4;border-radius:5px}code{padding:2px 5px}pre{padding:12px;overflow:auto}a{color:#365f43}li{margin:.35rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd8cb;padding:6px 9px;text-align:left;vertical-align:top}.note{padding:12px;background:#e7eee4;border-left:4px solid #568465}</style></head><body><main>
+<h1>MealPrep Help</h1><p><a href="../index.html">Return to the app</a></p>
+
+<h2>Getting started</h2>
+<ol>
+<li><b>Pantry → Ingredients.</b> Add what you buy and cook with. Each ingredient has a type, an amount per serving, a unit, and optional package sizes (for example a 500 g tray).</li>
+<li><b>Planner.</b> Switch off the meal slots you will skip (events, dining out). The active slots set the weekly portion target.</li>
+<li><b>Meals.</b> Add meals. Choose a protein, carb, style, dressings and vegetables, and set servings. <b>Distribute portions</b> on the Planner spreads the weekly target across your open meals.</li>
+<li><b>Shopping.</b> The list shows what the week needs minus what the pantry holds, with the package combination that wastes the least. Tick items as you buy them, then tap <b>Add checked purchases to pantry</b>. Whole packages are credited, including any leftover.</li>
+<li><b>Cook meals and update pantry</b> (on the Pantry screen) subtracts what the open meals used and marks them <i>Cooked</i>. Cooked meals no longer count toward shopping.</li>
+</ol>
+
+<h2>Ingredient types</h2>
+<table><tr><th>Type</th><th>Use</th></tr>
+<tr><td>Protein, Carb, Style</td><td>Chosen once per meal. A <i>Style</i> can have sub-ingredients.</td></tr>
+<tr><td>Hot Veggie, Cold Veggie, Hot and Cold Veggie</td><td>Toggled on a meal. "Hot and Cold" appears in both lists.</td></tr>
+<tr><td>Dressing</td><td>Toggled on a meal. Its <i>Dressing Ingredients</i> are added automatically.</td></tr>
+<tr><td>Dressing Ingredient</td><td>Belongs to one dressing (the "Parent dressing"). Renaming the dressing keeps the link.</td></tr>
+<tr><td>Weekly Essential</td><td>Created by Weekly defaults (for example milk). Not tied to a meal.</td></tr></table>
+
+<h2>Weekly defaults</h2>
+<p>On Shopping, open <b>Weekly defaults</b> to add recurring items. Tick the ones you need this week and set a quantity. Removing a default also removes its ingredient, unless you hold stock of it.</p>
+
+<h2>Recipes</h2>
+<p>In a meal, <b>Save as recipe</b> stores it for reuse. <b>Update saved recipe</b> overwrites the linked recipe. The ⋯ menu offers <b>Save as new recipe</b>, <b>Duplicate meal</b>, <b>Mark as not cooked</b> and <b>Remove from this week</b>.</p>
+
+<h2>Names must be unique</h2>
+<p>Ingredient names are matched without regard to capitals, so "Rice" and "rice" cannot both exist. If older data contained duplicates, the later ones were renamed, for example "rice (2)".</p>
+
+<h2>Backups</h2>
+<ul><li>Open the menu and choose <b>Download data backup</b> regularly.</li>
+<li><b>Restore data from backup</b> shows a summary first and replaces data only after you confirm. Invalid files are rejected without changing anything.</li>
+<li>Data lives in this browser's storage. Clearing site data removes it.</li></ul>
+<p class="note">If the app ever reports that saved data could not be read, a raw copy is kept. Open the menu and choose <b>Download unreadable data</b>.</p>
+
+<h2>Install on Android</h2>
+<p>Host the folder over HTTPS, open it in Chrome or Edge and choose <b>Install app</b>. After the first successful load the app works offline. Opening <code>index.html</code> straight from the file system does not work, because the app uses ES modules and a service worker.</p>
+
+<h2>Updates</h2>
+<p>When you are online the app always fetches the newest files and refreshes its offline copy. If a slow network takes longer than a few seconds, the offline copy is used. Your data is stored separately from the offline files and is not affected by updates.</p>
+
+<h2>Colors and accessibility</h2>
+<p>Pick a preset or create a custom light or dark theme from two colors. Text, borders and buttons are derived to stay readable, and the Accessibility details panel shows the contrast ratios.</p>
+
+<h2>Troubleshooting</h2>
+<ul><li><b>Install app is missing:</b> check HTTPS, the manifest, the icons and the service worker in browser developer tools.</li>
+<li><b>Something looks stale:</b> close all app windows and reopen. As a last resort clear only the app's cache, never its site data, and export a backup first.</li>
+<li><b>Menu stuck open:</b> tap outside it, choose an action, or press Escape.</li></ul>
+</main></body></html>
