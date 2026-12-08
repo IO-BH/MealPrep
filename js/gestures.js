@@ -69,8 +69,8 @@ export function bindGestures({ root, selector, target = (row) => row, onSwipe, o
     g.dx = e.clientX - g.x;
     g.dy = e.clientY - g.y;
     if (Math.abs(g.dy) > CANCEL_MOVE && Math.abs(g.dy) >= Math.abs(g.dx)) return void finish();   // scrolling
-    if (Math.abs(g.dx) > CANCEL_MOVE) {
-      clearTimeout(g.timer);
+    if (Math.abs(g.dx) > CANCEL_MOVE && Math.abs(g.dx) > Math.abs(g.dy)) clearTimeout(g.timer);
+    if (Math.abs(g.dx) >= SWIPE_MIN && Math.abs(g.dx) > Math.abs(g.dy)) {
       if (onSwipe) {
         const el = target(g.row);
         el.classList.add('swiping');
