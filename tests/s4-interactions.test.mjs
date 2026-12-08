@@ -4,8 +4,47 @@ import {
   migrate, swipeAction, foldText, searchAll, pushRecent, snapshotState, restoreSnapshot, saveStatus, applyCook,
 } from '../js/logic.js';
 import { setLang, autoWords, DICT } from '../js/i18n.js';
+import { bindGestures } from '../js/gestures.js';
 
 /* ---------- swipe direction ---------- */
+
+test('row gestures leave touch scrolling to the browser and keep mouse swipes', () => {
+  const previousDocument = globalThis.document;
+  const listeners = {};
+  const swipes = [];
+  const row = {
+    style: {},
+    classList: { add() {}, remove() {} },
+    closest(selector) { return selector === '.row' ? this : null; },
+  };
+  const root = {
+    addEventListener(type, listener) { listeners[type] = listener; },
+    contains(target) { return target === row; },
+  };
+  globalThis.document = { addEventListener() {}, querySelector() { return null; } };
+  try {
+    bindGestures({ root, selector: '.row', onSwipe: (_row, direction) => swipes.push(direction) });
+    const pointer = (pointerType, type, clientX) => listeners[type]({
+      pointerType, pointerId: 1, button: 0, clientX, clientY: 0, target: row,
+    });
+    pointer('touch', 'pointerdown', 0);
+    pointer('touch', 'pointermove', 90);
+    pointer('touch', 'pointerup', 90);
+    assert.deepEqual(swipes, []);
+    let touchContextMenuPrevented = false;
+    listeners.contextmenu({
+      pointerType: 'touch', target: row, preventDefault() { touchContextMenuPrevented = true; },
+    });
+    assert.equal(touchContextMenuPrevented, false);
+    pointer('mouse', 'pointerdown', 0);
+    pointer('mouse', 'pointermove', 90);
+    pointer('mouse', 'pointerup', 90);
+    assert.deepEqual(swipes, ['right']);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});
 
 test('swipeAction: a long sideways move is right or left', () => {
   assert.equal(swipeAction(90, 4), 'right');

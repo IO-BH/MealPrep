@@ -196,9 +196,8 @@ body.overlayOpen{overflow:hidden}
 }
 
 /* S4: row gestures, the + button, search, the hint and the status line */
-.swipeable{touch-action:pan-y;transition:transform .18s ease}
+.swipeable{transition:transform .18s ease}
 .swipeable.swiping{transition:none}
-.meal > .summary,#pantryList .pantryRow,#shopping .shop,#ingList .listrow{touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .iconBtn{width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:var(--fs-4);line-height:1}
 .fab{position:fixed;z-index:31;right:14px;bottom:calc(72px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border:0;border-radius:50%;background:var(--a);color:#fff;font-size:var(--fs-5);font-weight:800;line-height:1;box-shadow:0 4px 12px #0004;cursor:pointer}
 .gestureHint{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:7px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:var(--fs-2)}

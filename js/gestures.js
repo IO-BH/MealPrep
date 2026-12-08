@@ -35,6 +35,7 @@ export function bindGestures({ root, selector, target = (row) => row, onSwipe, o
   if (!root) return;
   installClickGuard();
   let g = null;   // the gesture in progress: { row, id, x, y, dx, dy, timer, pressed }
+  let lastPointerType = '';
 
   const finish = () => {
     if (!g) return null;
@@ -48,7 +49,8 @@ export function bindGestures({ root, selector, target = (row) => row, onSwipe, o
   };
 
   root.addEventListener('pointerdown', (e) => {
-    if (e.button > 0 || anyOverlayOpen()) return;
+    lastPointerType = e.pointerType;
+    if (e.pointerType !== 'mouse' || e.button > 0 || anyOverlayOpen()) return;
     if (e.target.closest(CONTROL)) return;
     const row = e.target.closest(selector);
     if (!row || !root.contains(row)) return;
@@ -92,5 +94,7 @@ export function bindGestures({ root, selector, target = (row) => row, onSwipe, o
 
   root.addEventListener('pointercancel', () => finish());
   // A long press opens our menu, not the browser's context menu.
-  root.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+  root.addEventListener('contextmenu', (e) => {
+    if ((e.pointerType || lastPointerType) === 'mouse' && e.target.closest(selector)) e.preventDefault();
+  });
 }
