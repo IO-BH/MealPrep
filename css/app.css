@@ -10,7 +10,7 @@
 }
 html{font-size:100%}
 *{box-sizing:border-box}
-html,body{margin:0;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font:var(--fs-3)/1.35 system-ui,-apple-system,Segoe UI,sans-serif}
+html,body{margin:0;max-width:100%;overflow-x:clip;background:var(--bg);color:var(--ink);font:var(--fs-3)/1.35 system-ui,-apple-system,Segoe UI,sans-serif}
 button,input,select,textarea{font:inherit;font-size:var(--fs-3)}
 small{font-size:var(--fs-2)}
 main{max-width:820px;margin:auto;padding:58px 8px 30px}
