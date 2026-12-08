@@ -3,11 +3,15 @@
 
 <h2>Getting started</h2>
 <ol>
-<li><b>Pantry → Ingredients.</b> Add what you buy and cook with. Each ingredient has a type, an amount per serving, a unit, and optional package sizes (for example a 500 g tray).</li>
+<li><b>Pantry → Ingredients.</b> Add what you buy and cook with. Each ingredient has a type, an amount per serving, a unit, and optional package sizes. A package can have its own unit (a 500 g tray). For a count unit such as <i>breast</i>, add a conversion (1 breast ≈ 200 g) so the app can work out how many trays to buy. Best-by dates show in the pantry.</li>
+<li><b>Adding while you plan.</b> In any meal list, tap <b>+ New</b> (or <b>+ Add protein</b> when the list is empty) to create an ingredient without leaving the meal. <b>Speak</b> fills the form from a spoken line, and <b>Scan barcode</b> recognizes a package you scanned before. Nothing is saved until you tap Save.</li>
+<li><b>Not on the list.</b> At the bottom of Shopping, add one-off items such as paper towels. They never change the pantry.</li>
+<li><b>Sample pantry.</b> On a fresh install, the welcome card can load a sample pantry, restore a backup, or start with your own ingredients.</li>
 <li><b>Planner.</b> Switch off the meal slots you will skip (events, dining out). The active slots set the weekly portion target.</li>
 <li><b>Meals.</b> Add meals. Choose a protein, carb, style, dressings and vegetables, and set servings. <b>Distribute portions</b> on the Planner spreads the weekly target across your open meals.</li>
 <li><b>Shopping.</b> The list shows what the week needs minus what the pantry holds, with the package combination that wastes the least. Tick items as you buy them, then tap <b>Add checked purchases to pantry</b>. Whole packages are credited, including any leftover.</li>
 <li><b>Cook meals and update pantry</b> (on the Pantry screen) subtracts what the open meals used and marks them <i>Cooked</i>. Cooked meals no longer count toward shopping.</li>
+<li><b>Stores and prices.</b> Give a package a store and, optionally, a price in the ingredient editor. Shopping shows each row's store and cost, and an estimated total. <b>Cheapest packs</b> picks the lowest-cost combination when every package has a price. <b>Shop in store</b> shows one store's items with big checkboxes; the arrows set the category order for that store.</li>
 </ol>
 
 <h2>Ingredient types</h2>
@@ -27,17 +31,53 @@
 <h2>Names must be unique</h2>
 <p>Ingredient names are matched without regard to capitals, so "Rice" and "rice" cannot both exist. If older data contained duplicates, the later ones were renamed, for example "rice (2)".</p>
 
+<h2>Cooking, low stock and a new week</h2>
+<ul><li>After you tap <b>Cook meals and update pantry</b>, a short <b>Undo</b> message appears. Tap it to put back exactly the stock those meals used.</li>
+<li><b>Mark as not cooked</b> on a meal also puts its stock back. A meal cooked before this version cannot get its stock back, and the message says so.</li>
+<li>Set <b>Keep at least</b> on an ingredient (under More options) for the amount you never want to run out of. Pantry marks it <b>Low</b>, Pantry has a Low stock filter, and Shopping adds a Restock line.</li>
+<li>When every planned meal is cooked, Planner offers <b>Start new week</b>. It removes the cooked meals, clears the shopping ticks and the items not on the list. Meals you have not cooked and the weekly schedule stay.</li></ul>
+
+<h2>Use soon, waste and variety</h2>
+<ul><li>The Planner’s <b>Use soon</b> strip lists ingredients that expire within three days, and any that have already expired. Tap one to open it and check its date.</li>
+<li>In Pantry, sort by <b>Best by</b> to see the soonest dates first. Items with no date come last.</li>
+<li>Saved recipes starts with <b>Use what’s expiring</b>: recipes that use those ingredients. <b>Add to this week</b> puts one on the plan.</li>
+<li>When something goes off, tap <b>Discard</b> on its pantry row, or <b>Discard…</b> in the ingredient editor. Choose how much and why. Undo brings it back. <b>Waste this month</b> on the Pantry screen totals what you threw away.</li>
+<li>The Planner shows a chip when one protein or style appears more often than your limit in a week. Tap it to see those meals. The limit is in the menu (1 to 7, default 2). The chip only informs; you can still add the meal.</li>
+<li><b>Surprise me</b> fills the open places in this week with recipes, favorites first, and keeps within the limit. Undo removes exactly what it added.</li>
+<li><b>Copy last week</b> copies the meals from the week you started last. <b>Templates</b> save this week’s schedule and meals under a name, and apply them later to fill the open places. Applying a template never removes a planned meal.</li>
+<li>Each saved recipe shows when it was last cooked and how often. <b>Most cooked</b> lists the top five.</li></ul>
+
+<h2>Swipes, the + button and search</h2>
+<ul>
+<li><b>Swipe</b> a shopping row right to check it off and left to uncheck. Swipe a pantry row left or right to take one package out or put one in. Swipe a meal right to cook it, or left to remove it from the week. The box, the ± buttons and the ⋯ menu do the same, so no gesture is required.</li>
+<li><b>Long-press</b> a meal, an ingredient or a shopping row for its menu.</li>
+<li><b>+</b> (bottom right) adds a meal, an ingredient or an item that is not on the list.</li>
+<li><b>Search</b> (top bar) looks through meals, saved recipes, ingredients and the pantry in one list. Accents do not matter: “jamon” finds “Jamón”. Tap a result to open it.</li>
+<li><b>Undo</b> appears after removing a meal from the week, deleting a weekly default, checking off a shopping row, and removing an item that is not on the list. Tap it within a few seconds to put back exactly what changed.</li>
+</ul>
+<p>The status line at the top of the Planner says whether the data is saved on this device and when the last backup was made.</p>
+
 <h2>Backups</h2>
-<ul><li>Open the menu and choose <b>Download data backup</b> regularly.</li>
+<ul><li>Open the menu and choose <b>Download data backup</b> regularly. The menu shows when the last backup was made, and Pantry reminds you after 14 days.</li>
+<li>On an installed Android app, <b>Share data backup</b> sends the file to Drive, Teams or another app. Opening a MealPrep backup file from the share sheet opens the restore preview.</li>
+<li>In the restore preview, <b>Replace</b> (the default) takes the backup as it is. <b>Merge</b> adds and updates ingredients and recipes from the backup and keeps this week’s plan and shopping ticks. The preview lists what will be added, changed or removed before you confirm.</li>
+<li><b>Export shopping list (CSV)</b> and <b>Export pantry (CSV)</b> open in Excel. <b>Print shopping list</b> prints a clean list on paper.</li></ul>
 <li><b>Restore data from backup</b> shows a summary first and replaces data only after you confirm. Invalid files are rejected without changing anything.</li>
 <li>Data lives in this browser's storage. Clearing site data removes it.</li></ul>
 <p class="note">If the app ever reports that saved data could not be read, a raw copy is kept. Open the menu and choose <b>Download unreadable data</b>.</p>
+
+<h2>Editing on a laptop</h2>
+<ul><li>Open <b>MealPrep_Editor.html</b> in Chrome or Edge on a computer. It works offline, and nothing is saved in the browser or sent anywhere.</li>
+<li>Choose <b>Open backup</b>, or drag a backup file onto the page. An invalid file is refused with the reason, and nothing changes.</li>
+<li>Edit ingredients (with their packages, best-by dates, barcodes and stores), saved recipes, weekly essentials and extras. A name can’t be used twice.</li>
+<li>Choose <b>Export</b>. The review lists what changed. Problems must be fixed before the download is allowed. The file keeps its original format, so the phone restores it through the normal restore preview.</li>
+<li>The week plan, the schedule and the waste log are shown for reference only. Change them on the phone.</li></ul>
 
 <h2>Install on Android</h2>
 <p>Host the folder over HTTPS, open it in Chrome or Edge and choose <b>Install app</b>. After the first successful load the app works offline. Opening <code>index.html</code> straight from the file system does not work, because the app uses ES modules and a service worker.</p>
 
 <h2>Updates</h2>
-<p>When you are online the app always fetches the newest files and refreshes its offline copy. If a slow network takes longer than a few seconds, the offline copy is used. Your data is stored separately from the offline files and is not affected by updates.</p>
+<p>When a new version is ready while the app is open, a message offers <b>Reload</b>. Nothing reloads until you tap it, so entries in progress are safe. When you are online the app always fetches the newest files and refreshes its offline copy. If a slow network takes longer than a few seconds, the offline copy is used. Your data is stored separately from the offline files and is not affected by updates.</p>
 
 <h2>Colors and accessibility</h2>
 <p>Pick a preset or create a custom light or dark theme from two colors. Text, borders and buttons are derived to stay readable, and the Accessibility details panel shows the contrast ratios.</p>

@@ -18,6 +18,7 @@
 <header class="mobileTop">
   <button id="burger" class="burger" type="button" data-i18n-aria="menu.open" aria-label="Open menu">☰</button>
   <strong id="topTitle" class="topTitle">Weekly Planner</strong>
+  <button id="searchBtn" class="iconBtn" type="button" data-i18n-aria="search.open" aria-label="Search">🔍</button>
   <button id="quickLang" class="quickLang" type="button" data-i18n-aria="lang.change" aria-label="Change language">EN</button>
 </header>
 
@@ -27,34 +28,57 @@
     <div><b data-i18n="app.name">Meal Prep Planner</b><div class="meta" data-i18n="app.tagline">Offline · saved on this device</div></div>
     <button id="menuClose" type="button" data-i18n-aria="menu.close" aria-label="Close menu">×</button>
   </div>
+  <div id="saveStatusMenu" class="meta menuNote"></div>
   <button id="themeMenuBtn" type="button">🎨 <span data-i18n="menu.theme">Theme</span></button>
   <button id="languageMenuBtn" type="button">🌐 <span data-i18n="menu.language">Language: English</span></button>
   <div class="themeTitle" data-i18n="menu.dataTitle">Data and backups</div>
   <button id="restoreBtn" type="button" data-i18n="menu.restore">Restore data from backup</button>
   <input id="imp" class="hide" type="file" accept=".json,application/json">
   <button id="exp" type="button" data-i18n="menu.download">Download data backup</button>
+  <div id="lastBackup" class="meta menuNote"></div>
+  <button id="shareBackup" class="hide" type="button" data-i18n="menu.shareBackup">Share data backup</button>
+  <button id="expShopCsv" type="button" data-i18n="menu.csvShop">Export shopping list (CSV)</button>
+  <button id="expPantryCsv" type="button" data-i18n="menu.csvPantry">Export pantry (CSV)</button>
+  <button id="printShop" type="button" data-i18n="menu.printShop">Print shopping list</button>
   <button id="downloadUnreadable" class="hide" type="button" data-i18n="menu.downloadUnreadable">Download unreadable data</button>
   <button id="installBtn" class="hide" type="button" data-i18n="menu.install">Install app</button>
+  <button id="varietyMenu" type="button" data-i18n="variety.menu">Variety limit: 2 a week</button>
   <button id="helpBtn" type="button" data-i18n="menu.help">Help &amp; documentation</button>
   <div class="menuSpacer"></div>
+  <div id="persistInfo" class="meta menuNote"></div>
   <div class="danger">
+    <button id="newWeekMenu" type="button" data-i18n="newWeek.menu">Start a new week…</button>
     <button id="reset" type="button" data-i18n="menu.clearWeek">Clear this week’s meal plan…</button>
     <button id="wipe" type="button" data-i18n="menu.wipeData">Delete all ingredients and pantry data…</button>
   </div>
 </aside>
 
 <main>
+<div id="gestureHint" class="gestureHint hide" role="note"><span id="gestureHintText"></span><button id="gestureHintOk" class="btn secondary" type="button" data-i18n="hint.ok">Got it</button></div>
   <section id="week" class="pane on">
+    <div id="welcome"></div>
+    <p id="saveStatusWeek" class="meta saveStatus"></p>
+    <div id="planEmpty"></div>
+    <div id="newWeekCard"></div>
+    <div id="useSoon" class="card useSoon hide"></div>
     <div class="card">
       <div class="head"><h2 data-i18n="week.title">Weekly schedule</h2><button id="resetWeek" class="btn secondary" type="button" data-i18n="week.restore">Restore default schedule</button></div>
       <p class="meta" data-i18n="week.help">Turn off meals for events or dining out. Active slots set the weekly target.</p>
       <div id="weekGrid"></div>
       <div id="weekTotal" class="divider"></div>
+      <div id="varietyChips" class="varietyChips"></div>
+      <div class="planTools">
+        <button id="surpriseBtn" class="btn secondary" type="button" data-i18n="planTools.surprise">Surprise me</button>
+        <button id="copyLastBtn" class="btn secondary" type="button" data-i18n="planTools.copyLast">Copy last week</button>
+        <button id="templatesBtn" class="btn secondary" type="button" data-i18n="planTools.templates">Templates</button>
+      </div>
     </div>
   </section>
 
   <section id="plan" class="pane">
-    <div class="card head"><h2 data-i18n="meals.title">Meals for this week</h2><button id="add" class="btn" type="button" data-i18n="meals.add">+ Meal</button></div>
+    <div class="card head"><h2 data-i18n="meals.title">Meals for this week</h2>
+      <span class="row"><label class="wakeToggle hide"><input type="checkbox" class="keepAwake"> <span data-i18n="wake.keep">Keep screen on</span></label>
+      <button id="add" class="btn" type="button" data-i18n="meals.add">+ Meal</button></span></div>
     <div id="meals"></div>
   </section>
 
@@ -67,19 +91,33 @@
           <button id="cook" class="btn" type="button" data-i18n="pantry.cook">Cook meals and update pantry</button>
         </div>
       </div>
-      <input id="pantrySearch" class="search" style="margin:8px 0" data-i18n-placeholder="pantry.search" placeholder="Search pantry">
+      <div id="backupReminder" class="card reminder hide"></div>
+      <input id="pantrySearch" class="search" enterkeyhint="search" style="margin:8px 0" data-i18n-placeholder="pantry.search" placeholder="Search pantry">
+      <div id="pantryFilters" class="filters" style="margin-bottom:8px"></div>
+      <div id="pantrySort" class="sortBar"></div>
+      <details id="wasteBox" class="weeklyDefaults wasteBox">
+        <summary data-i18n="waste.title">Waste this month</summary>
+        <div id="wasteBody"></div>
+      </details>
       <div id="pantryList"></div>
     </div>
   </section>
 
   <section id="shop" class="pane">
     <div class="card">
-      <div class="head"><h2 data-i18n="shop.title">Shopping list</h2></div>
+      <div class="head"><h2 data-i18n="shop.title">Shopping list</h2>
+        <label class="wakeToggle hide"><input type="checkbox" class="keepAwake"> <span data-i18n="wake.keep">Keep screen on</span></label></div>
       <div class="sortBar" id="shoppingSort">
         <span data-i18n="sort.label">Sort:</span>
         <button type="button" data-sort="category" class="on" data-i18n="sort.category">Category</button>
         <button type="button" data-sort="name" data-i18n="sort.name">Name</button>
         <button type="button" data-sort="status" data-i18n="sort.needed">Still needed</button>
+        <button type="button" data-sort="store" data-i18n="sort.store">Store</button>
+      </div>
+      <div class="shopTools">
+        <span id="shopTotal" class="meta hide"></span>
+        <label class="cheapToggle"><input id="cheapest" type="checkbox"> <span data-i18n="shop.cheapest">Cheapest packs</span></label>
+        <button id="inStore" class="btn secondary" type="button" data-i18n="shop.inStore">Shop in store</button>
       </div>
     </div>
     <div id="shopping" class="card"></div>
@@ -94,7 +132,21 @@
     <div class="card shoppingActions">
       <button id="receive" class="btn" type="button" data-i18n="shop.receive">Add checked purchases to pantry</button>
       <button id="copy" class="btn secondary" type="button" data-i18n="shop.copy">Copy shopping list</button>
+      <button id="shareList" class="btn secondary" type="button" data-i18n="shop.share">Share list</button>
       <button id="uncheck" class="btn tertiary" type="button" data-i18n="shop.uncheck">Uncheck all</button>
+    </div>
+    <div class="card extrasCard">
+      <div class="head"><h2 data-i18n="extra.title">Not on the list</h2></div>
+      <div id="extras"></div>
+      <form id="extraForm" class="extraForm">
+        <div class="field wide"><label for="extraName" data-i18n="extra.name">Item</label>
+          <input id="extraName" autocomplete="off" enterkeyhint="next"></div>
+        <div class="field"><label for="extraQty" data-i18n="extra.qty">Amount</label>
+          <input id="extraQty" type="number" inputmode="decimal" enterkeyhint="next" min="0" step="any" value="1"></div>
+        <div class="field"><label for="extraUnit" data-i18n="extra.unit">Unit</label>
+          <input id="extraUnit" value="" autocomplete="off" enterkeyhint="done"></div>
+        <button class="btn secondary wide" type="submit" data-i18n="extra.add">+ Add an item not on the list</button>
+      </form>
     </div>
   </section>
 
@@ -119,12 +171,14 @@
       <div class="head"><h2 data-i18n="help.title">Help</h2><button id="backFromHelp" class="btn secondary" type="button" data-i18n="common.back">Back</button></div>
       <h3 data-i18n="help.quickTitle">Quick start</h3>
       <ol>
-        <li data-i18n="help.quick1">In Pantry, tap Ingredients and add what you buy and cook with, including package sizes.</li>
+        <li data-i18n="help.quick1">In Pantry, tap Ingredients and add what you buy and cook with. A package can have its own unit (a 500 g tray). For a count unit such as breast, add how many grams one is, so packages convert.</li>
         <li data-i18n="help.quick2">In Planner, switch off meals you will skip. Active slots set the weekly portion target.</li>
         <li data-i18n="help.quick3">In Meals, add meals and choose ingredients and servings.</li>
         <li data-i18n="help.quick4">In Shopping, review what is missing. Tick items as you buy them, then add them to the pantry.</li>
         <li data-i18n="help.quick5">After cooking, tap Cook meals and update pantry.</li>
       </ol>
+      <h3 data-i18n="help.gesturesTitle">Swipes, + and search</h3>
+      <p data-i18n="help.gesturesText">Swipe a row to act on it, or long-press it for its menu. Every swipe has a button too. The + button adds a meal, an ingredient or a shopping item. Search finds meals, recipes, ingredients and pantry items in one list. Undo appears after most removals.</p>
       <h3 data-i18n="help.installTitle">Install on Android</h3>
       <p data-i18n="help.installText">Host this folder over HTTPS, open it in Chrome or Edge, then choose Install app. After the first successful load, the app works offline.</p>
       <h3 data-i18n="help.dataTitle">Data and backups</h3>
@@ -136,6 +190,8 @@
   </section>
 </main>
 
+<button id="fab" class="fab" type="button" data-i18n-aria="fab.add" aria-label="Add">+</button>
+
 <nav class="bottomNav" aria-label="Primary navigation">
   <button class="navBtn on" type="button" data-target="week"><span class="navIcon">📅</span><span class="navLabel" data-i18n="nav.planner">Planner</span></button>
   <button class="navBtn" type="button" data-target="plan"><span class="navIcon">🥗</span><span class="navLabel" data-i18n="nav.meals">Meals</span></button>
@@ -144,16 +200,25 @@
 </nav>
 
 <div id="essentialSheet" class="back hide">
-  <div class="sheet compactSheet">
-    <div class="head"><h3 data-i18n="essential.title">Add weekly default</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+  <div class="sheet compactSheet" role="dialog" aria-modal="true" aria-labelledby="essentialTitle">
+    <div class="head"><h3 id="essentialTitle" data-i18n="essential.title">Add weekly default</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
     <div class="field" style="margin-top:12px"><label for="essentialName" data-i18n="essential.nameLabel">Item name</label><input id="essentialName" autocomplete="off" data-i18n-placeholder="essential.placeholder" placeholder="Example: Milk"></div>
     <div class="actions"><button id="cancelEssential" class="btn secondary closeSheet" type="button" data-i18n="common.cancel">Cancel</button><button id="saveEssential" class="btn save" type="button" data-i18n="essential.save">Add to shopping list</button></div>
   </div>
 </div>
 
+<div id="storeSheet" class="back hide">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="storeTitle">
+    <div class="head"><h3 id="storeTitle" data-i18n="store.title">Shop in store</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div class="field"><label for="storePick" data-i18n="store.pick">Store</label><select id="storePick"></select></div>
+    <p class="meta" data-i18n="store.help">Check items off as you shop. Use the arrows to change the order of categories in this store.</p>
+    <div id="storeList"></div>
+  </div>
+</div>
+
 <div id="themeSheet" class="back hide">
-  <div class="sheet">
-    <div class="head"><h3 data-i18n="theme.title">Theme</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
+    <div class="head"><h3 id="themeSheetTitle" data-i18n="theme.title">Theme</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
     <p class="meta" data-i18n="theme.intro">Choose a preset or create a custom color scheme.</p>
     <div class="themeBlock">
       <div class="themeTitle" data-i18n="theme.presets">Preset themes</div>
@@ -183,34 +248,102 @@
 </div>
 
 <div id="addSheet" class="back hide">
-  <div class="sheet">
-    <div class="head"><h3 data-i18n="add.title">Add meal</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addSheetTitle">
+    <div class="head"><h3 id="addSheetTitle" data-i18n="add.title">Add meal</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
     <button id="savedChoice" class="choice" type="button"><b data-i18n="add.saved">★ Choose a saved recipe</b><div class="meta" data-i18n="add.savedHelp">Add a favorite, recent, or matching recipe to this week</div></button>
     <button id="scratch" class="choice" type="button"><b data-i18n="add.scratch">＋ Start from scratch</b><div class="meta" data-i18n="add.scratchHelp">Build a new meal for this week</div></button>
   </div>
 </div>
 
 <div id="savedSheet" class="back hide">
-  <div class="sheet">
-    <div class="head"><h3 data-i18n="saved.title">Saved recipes</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="savedSheetTitle">
+    <div class="head"><h3 id="savedSheetTitle" data-i18n="saved.title">Saved recipes</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
     <input id="savedSearch" class="search" data-i18n-placeholder="saved.search" placeholder="Search recipes or ingredients">
+    <div id="expiring"></div>
+    <div id="mostCooked"></div>
     <div id="savedFilters" class="filters" style="margin:7px 0"></div>
     <div id="have" class="toggles"></div>
     <div id="savedList"></div>
   </div>
 </div>
 
+<div id="pickerSheet" class="back hide">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="head"><h3 id="pickerTitle"></h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <input id="pickerSearch" class="search" type="search" autocomplete="off" data-i18n-placeholder="picker.search" placeholder="Search…">
+    <div id="pickerList" class="pickerList" role="group"></div>
+    <div class="actions">
+      <button id="pickerNew" class="btn secondary hide" type="button" data-i18n="picker.new">+ New</button>
+      <button id="pickerDone" class="btn save closeSheet" type="button" data-i18n="picker.done">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="quickSheet" class="back hide">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="head"><h3 id="quickTitle" data-i18n="quick.title">Add</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <button id="quickMeal" class="choice" type="button"><b data-i18n="quick.meal">Meal</b><div class="meta" data-i18n="quick.mealHelp">Choose a saved recipe or start from scratch</div></button>
+    <button id="quickIng" class="choice" type="button"><b data-i18n="quick.ingredient">Ingredient</b><div class="meta" data-i18n="quick.ingredientHelp">Name, type and amount; more options later</div></button>
+    <button id="quickShop" class="choice" type="button"><b data-i18n="quick.shop">Shopping item</b><div class="meta" data-i18n="quick.shopHelp">Something not on the list</div></button>
+  </div>
+</div>
+
+<div id="searchSheet" class="back hide">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+    <div class="head"><h3 id="searchTitle" data-i18n="search.title">Search</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <input id="globalSearch" class="search" type="search" autocomplete="off" enterkeyhint="search" data-i18n-placeholder="search.placeholder" placeholder="Meals, recipes, ingredients…">
+    <div id="searchResults"></div>
+  </div>
+</div>
+
+<div id="actionSheet" class="back hide">
+  <div class="sheet compactSheet" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+    <div class="head"><h3 id="actionTitle"></h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div id="actionList"></div>
+  </div>
+</div>
+
 <div id="ingSheet" class="back hide">
-  <div class="sheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ingTitle">
     <div class="head"><h3 id="ingTitle">Edit ingredient</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
     <div id="ingForm" class="editor"></div>
     <div class="actions"><button id="saveIng" class="btn save" type="button" data-i18n="ing.save">Save ingredient</button><button id="delIng" class="btn secondary" type="button" data-i18n="ing.delete">Delete…</button></div>
   </div>
 </div>
 
+<div id="discardSheet" class="back hide">
+  <div class="sheet compactSheet" role="dialog" aria-modal="true" aria-labelledby="discardTitle">
+    <div class="head"><h3 id="discardTitle"></h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div class="field" style="margin-top:12px"><label id="discardAmountLabel" for="discardQty"></label><input id="discardQty" type="number" inputmode="decimal" min="0" step="any"></div>
+    <div class="field"><label for="discardReason" data-i18n="discard.reason">Reason</label>
+      <select id="discardReason">
+        <option value="expired" data-i18n="discard.reason.expired">Expired</option>
+        <option value="spoiled" data-i18n="discard.reason.spoiled">Spoiled</option>
+        <option value="left-over" data-i18n="discard.reason.left-over">Left over</option>
+        <option value="other" data-i18n="discard.reason.other">Other</option>
+      </select></div>
+    <div class="actions"><button class="btn secondary closeSheet" type="button" data-i18n="common.cancel">Cancel</button><button id="discardSave" class="btn save" type="button" data-i18n="discard.action">Discard</button></div>
+  </div>
+</div>
+
+<div id="templateSheet" class="back hide">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tplTitle">
+    <div class="head"><h3 id="tplTitle" data-i18n="tpl.title">Templates</h3><button class="btn secondary closeSheet" type="button" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <p class="meta" data-i18n="tpl.saveThis">Save this week as a template</p>
+    <div class="field"><label for="tplName" data-i18n="tpl.namePlaceholder">Template name</label><input id="tplName" autocomplete="off" data-i18n-placeholder="tpl.namePlaceholder" placeholder="Template name"></div>
+    <div class="actions"><button id="tplSave" class="btn save" type="button" data-i18n="tpl.save">Save template</button></div>
+    <div id="tplList"></div>
+  </div>
+</div>
+
 <dialog id="backupPreview">
   <h3 data-i18n="backup.title">Restore this backup?</h3>
   <p class="meta" data-i18n="backup.intro">Review the backup before replacing data on this device.</p>
+  <fieldset class="restoreMode">
+    <legend data-i18n="backup.modeLabel">How to restore</legend>
+    <label><input type="radio" name="restoreMode" value="replace" checked> <span data-i18n="backup.modeReplace">Replace my data (default)</span></label>
+    <label><input type="radio" name="restoreMode" value="merge"> <span data-i18n="backup.modeMerge">Merge with my data</span></label>
+  </fieldset>
   <div id="backupSummary" class="card"></div>
   <div class="actions" style="justify-content:flex-end"><button id="backupCancel" class="btn secondary" type="button" data-i18n="common.cancel">Cancel</button><button id="backupRestore" class="btn" type="button" data-i18n="backup.restoreBtn">Restore this backup</button></div>
 </dialog>

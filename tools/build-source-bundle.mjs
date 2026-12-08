@@ -15,6 +15,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = 'docs/MealPrep_SourceBundle.html';
 const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.md', '.webmanifest', '.txt']);
 const SKIP = new Set(['node_modules', '.git']);
+/* Generated pages that are built separately and must not be embedded in the bundle. */
+const SKIP_FILES = new Set(['docs/MealPrep_Editor.html']);
 
 const files = [];
 (function walk(dir) {
@@ -22,7 +24,10 @@ const files = [];
     if (SKIP.has(e.name)) continue;
     const full = join(dir, e.name);
     if (e.isDirectory()) walk(full);
-    else files.push(relative(root, full).split(sep).join('/'));
+    else {
+      const rel = relative(root, full).split(sep).join('/');
+      if (!SKIP_FILES.has(rel)) files.push(rel);
+    }
   }
 })(root);
 files.sort();

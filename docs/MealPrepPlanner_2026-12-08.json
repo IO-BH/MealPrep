@@ -1,0 +1,254 @@
+{
+  "format": "MealPrep Planner backup",
+  "schemaVersion": "mealprep.backup.v1",
+  "exportedAt": "2026-12-08T03:30:35.744Z",
+  "data": {
+    "lang": "en",
+    "theme": "espresso",
+    "customTheme": null,
+    "matrix": {
+      "Mon": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Tue": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Wed": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Thu": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Fri": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Sat": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      },
+      "Sun": {
+        "Lunch": true,
+        "Dinner": true,
+        "Snack": false
+      }
+    },
+    "ingredients": [
+      {
+        "id": "mxe55nld0dly",
+        "stock": 10,
+        "item": "Chicken breast",
+        "type": "Protein",
+        "parent": "",
+        "q": 1,
+        "unit": "breast",
+        "pkgs": [
+          {
+            "label": "Tray",
+            "qty": 500,
+            "unit": "g"
+          }
+        ],
+        "notes": "",
+        "conv": {
+          "per": 200,
+          "unit": "g"
+        },
+        "min": 5000
+      },
+      {
+        "id": "mxe55nld1pff",
+        "stock": 0,
+        "item": "Lean ground turkey",
+        "type": "Protein",
+        "parent": "",
+        "q": 150,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Pack",
+            "qty": 454
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nld2h0m",
+        "stock": 0,
+        "item": "Salmon fillet",
+        "type": "Protein",
+        "parent": "",
+        "q": 150,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Pack",
+            "qty": 400
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nld3zb4",
+        "stock": 0,
+        "item": "Extra-firm tofu",
+        "type": "Protein",
+        "parent": "",
+        "q": 150,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Box",
+            "qty": 400
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nld4dvy",
+        "stock": 0,
+        "item": "Eggs",
+        "type": "Protein",
+        "parent": "",
+        "q": 2,
+        "unit": "unit",
+        "pkgs": [
+          {
+            "label": "Dozen",
+            "qty": 12,
+            "unit": "unit"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nld5d59",
+        "stock": 0,
+        "item": "Brown rice",
+        "type": "Carb",
+        "parent": "",
+        "q": 80,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Bag",
+            "qty": 1,
+            "unit": "kg",
+            "preferred": true
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nld6hcm",
+        "stock": 0,
+        "item": "Tortillas",
+        "type": "Carb",
+        "parent": "",
+        "q": 2,
+        "unit": "tortilla",
+        "pkgs": [
+          {
+            "label": "Pack",
+            "qty": 10,
+            "unit": "tortilla"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nle7bzy",
+        "stock": 0,
+        "item": "Broccoli",
+        "type": "Hot Veggie",
+        "parent": "",
+        "q": 100,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Bag",
+            "qty": 340
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nle86gm",
+        "stock": 0,
+        "item": "Cucumber",
+        "type": "Cold Veggie",
+        "parent": "",
+        "q": 1,
+        "unit": "unit",
+        "pkgs": [],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nle9m84",
+        "stock": 0,
+        "item": "Lettuce",
+        "type": "Cold Veggie",
+        "parent": "",
+        "q": 60,
+        "unit": "g",
+        "pkgs": [
+          {
+            "label": "Head",
+            "qty": 300
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "mxe55nlea8z9",
+        "stock": 0,
+        "item": "Ranch dressing",
+        "type": "Dressing",
+        "parent": "",
+        "q": 1,
+        "unit": "tbsp",
+        "pkgs": [],
+        "notes": ""
+      }
+    ],
+    "savedMeals": [],
+    "currentMealPlan": [
+      {
+        "name": "",
+        "custom": false,
+        "servings": 2,
+        "protein": "Chicken breast",
+        "id": "mxe55noibwwa",
+        "open": true,
+        "cooked": true,
+        "carb": "",
+        "style": "",
+        "cold": [],
+        "hot": [],
+        "dressings": [],
+        "source": null,
+        "usage": [
+          {
+            "id": "mxe55nld0dly",
+            "q": 2
+          }
+        ]
+      }
+    ],
+    "weeklyEssentials": [],
+    "shoppingChecks": {},
+    "recent": [],
+    "extras": [],
+    "storeOrders": {}
+  }
+}

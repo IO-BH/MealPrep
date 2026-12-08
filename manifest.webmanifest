@@ -7,10 +7,20 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f7f0",
-  "theme_color": "#568465",
+  "background_color": "#fff8ef",
+  "theme_color": "#cd623c",
   "lang": "en",
   "categories": ["food", "lifestyle", "productivity"],
+  "share_target": {
+    "action": "./index.html",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [ { "name": "backup", "accept": ["application/json", ".json"] } ] }
+  },
+  "shortcuts": [
+    { "name": "Shopping", "short_name": "Shopping", "url": "./index.html?pane=shop", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pantry", "short_name": "Pantry", "url": "./index.html?pane=pantry", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "icons": [
     {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
     {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},

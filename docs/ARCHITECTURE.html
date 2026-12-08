@@ -11,6 +11,9 @@ js/
   state.js              the one live state object, load / save / commit
   i18n.js               English and Spanish text, t() / tn() / tl()
   dom.js                selectors, escaping, toast, sheets, confirm dialog
+  nav.js                Android back button: one history entry per open overlay and sub-pane
+  picker.js             searchable choice sheet for long lists (openPicker)
+  gestures.js           row swipes and long-press menus (bindGestures); each action also has a button
   theme.js              preset and custom theme engine
   ui.js                 rendering and event handling for every screen
   main.js               boot, menu, backup UI, install, service worker registration
@@ -18,7 +21,7 @@ tests/logic.test.mjs    unit tests for logic.js (run: node --test)
 docs/                   this file and the user help</pre>
 
 <h2>Dependency direction</h2>
-<p><code>logic.js</code> imports nothing. <code>i18n.js</code> imports nothing. <code>dom.js</code> → <code>i18n.js</code>. <code>state.js</code> → <code>logic.js</code>, <code>dom.js</code>, <code>i18n.js</code>. <code>theme.js</code> and <code>ui.js</code> → state, logic, dom, i18n. <code>main.js</code> → everything. There are no import cycles. All files are native ES modules, so there is no build step.</p>
+<p><code>logic.js</code>, <code>i18n.js</code> and <code>nav.js</code> import nothing. <code>dom.js</code> → <code>i18n.js</code>, <code>nav.js</code>. <code>picker.js</code> → <code>dom.js</code>, <code>i18n.js</code>. <code>gestures.js</code> → <code>logic.js</code>, <code>dom.js</code>.<code>state.js</code> → <code>logic.js</code>, <code>dom.js</code>, <code>i18n.js</code>. <code>theme.js</code> and <code>ui.js</code> → state, logic, dom, i18n. <code>main.js</code> → everything. There are no import cycles. All files are native ES modules, so there is no build step.</p>
 
 <h2>Rules that keep it maintainable</h2>
 <ol>
@@ -31,35 +34,73 @@ docs/                   this file and the user help</pre>
 
 <h2>Data model</h2>
 <table><tr><th>Field</th><th>Shape</th></tr>
-<tr><td><code>ingredients[]</code></td><td><code>{id, item, type, parent, q, unit, stock, pkgs:[{label, qty}], notes}</code>. Names are unique ignoring case.</td></tr>
-<tr><td><code>plan[]</code>, <code>saved[]</code></td><td>Meals: <code>{id, name, custom, protein, carb, style, cold[], hot[], dressings[], servings, open, source, cooked}</code>. Saved recipes may also carry <code>favorite</code> and <code>defaultServings</code>. Meals refer to ingredients by name; <code>upsertIngredient</code> rewrites those references on rename.</td></tr>
+<tr><td><code>ingredients[]</code></td><td><code>{id, item, type, parent, q, unit, stock, pkgs:[{label, qty}], notes}</code>. Names are unique ignoring case. Optional: <code>conv</code>, <code>bestBy</code>, and <code>min</code>, the “keep at least” amount in the ingredient’s unit (absent means none).</td></tr>
+<tr><td><code>plan[]</code>, <code>saved[]</code></td><td>Meals: <code>{id, name, custom, protein, carb, style, cold[], hot[], dressings[], servings, open, source, cooked}</code>. Saved recipes may also carry <code>favorite</code> and <code>defaultServings</code>. A cooked meal carries <code>usage:[{id, q}]</code>: what it actually took from stock, so Undo and “Mark as not cooked” can put it back. <code>newMeal</code> and <code>saveMealAsRecipe</code> strip <code>usage</code>, so copies never carry it. S5 adds <code>lastCooked</code> (YYYY-MM-DD) and <code>cookCount</code> on a saved recipe, and <code>cookedBefore:{lastCooked, cookCount}</code> on a cooked meal that came from a recipe, which is what “Mark as not cooked” restores. <code>newMeal</code> strips all three, so a copy never inherits a recipe’s history. Meals refer to ingredients by name; <code>upsertIngredient</code> rewrites those references on rename.</td></tr>
 <tr><td><code>essentials[]</code></td><td><code>{id, ingredientId, name, qty, needed}</code>, a link to an ingredient.</td></tr>
 <tr><td><code>checks</code></td><td><code>{ingredientId: true}</code> for ticked shopping items.</td></tr>
 <tr><td><code>matrix</code></td><td><code>{Mon:{Lunch,Dinner,Snack}, …}</code> active meal slots.</td></tr>
-<tr><td><code>recent[]</code>, <code>theme</code>, <code>customTheme</code>, <code>lang</code></td><td>Recent recipe ids, theme name, custom colors, <code>en</code> or <code>es</code>.</td></tr></table>
+<tr><td><code>recent[]</code>, <code>theme</code>, <code>customTheme</code>, <code>lang</code></td><td>Recent recipe ids, theme name, custom colors, <code>en</code> or <code>es</code>.</td></tr>
+<tr><td><code>lastBackup</code></td><td>ISO date of the last backup made on this device. Device-only: it is never taken from a backup file.</td></tr>
+<tr><td><code>waste[]</code></td><td><code>{id, ingredientId, qty, unit, reason, date}</code>, with <code>reason</code> one of <code>expired</code>, <code>spoiled</code>, <code>left-over</code>, <code>other</code>, and <code>date</code> a YYYY-MM-DD string. Written by <code>recordWaste</code>. Kept when an ingredient is deleted, so history stays. Cleared by “Delete all ingredients and pantry data”.</td></tr>
+<tr><td><code>templates[]</code></td><td><code>{id, name, matrix, plan}</code>. <code>plan</code> holds meal snapshots with no <code>id</code>, <code>source</code>, <code>open</code>, <code>cooked</code> or <code>usage</code>, built by <code>snapshotMeal</code>, so a template never links to a saved recipe.</td></tr>
+<tr><td><code>lastWeek[]</code></td><td>Meal snapshots of the week before the last “Start a new week”, for Copy last week. Stored only when that week had at least one meal.</td></tr>
+<tr><td><code>settings</code></td><td><code>{varietyMax}</code>: the repeats allowed per week before a warning, a whole number from 1 to 7 (default 2). <code>cleanVariety</code> enforces the range.</td></tr></table>
 
-<h2>Calculations</h2>
+<h2>Interaction layer (S4)</h2>
+<ul><li><b>Gestures</b> live in <code>gestures.js</code> (pointer events on each list, one binding per list). A swipe needs at least 60 px of sideways movement (<code>swipeAction</code> in <code>logic.js</code>); a vertical movement is scrolling and never starts one. A long press is 500 ms and cancels on movement. Gesture rows use <code>touch-action: pan-y</code>. Clicks within 400 ms after a gesture are ignored, so the browser's follow-up click cannot toggle a checkbox. Gestures never start while a sheet, the menu or a dialog is open.</li>
+<li>Each swipe or long-press action calls the same function as its button: shopping checks go through <code>setShopChecked</code>, pantry steps through <code>setPantryStock</code>, and meal cook and remove through <code>cookOne</code> and <code>removeMeal</code>.</li>
+<li><b>Undo</b> (<code>withUndo</code> in <code>ui.js</code>) takes <code>snapshotState</code> before a change and offers <code>restoreSnapshot</code> in the toast. The snapshot covers <code>saved</code>, <code>plan</code>, <code>ingredients</code>, <code>essentials</code>, <code>checks</code> and <code>extras</code>. The schedule, settings and the backup date are not part of it. One level: a second change replaces the first undo.</li>
+<li><b>Sheets</b> share one pattern in <code>dom.js</code>: <code>openSheet</code> / <code>closeSheet</code> for every <code>.back</code> overlay with <code>.head</code>, a close button and <code>.actions</code>. <code>openActionSheet</code> fills a list sheet with one button per action (used by the long-press menus). The + sheet and search use the same overlay.</li>
+<li><b>Search</b> is <code>searchAll</code> in <code>logic.js</code>: accent-insensitive (NFD, combining marks removed), every word of the query must match, names that start with the query rank first. It returns four groups: meals, saved recipes, ingredients and pantry (ingredients with stock).</li>
+<li><b>Status line</b>: <code>saveStatus</code> returns the message key from the save health (<code>saveHealthy</code> in <code>state.js</code>) and <code>lastBackup</code>.</li></ul>
+
+<h2>Planning rules (S5)</h2>
+<ul><li><b>The week has no day or slot per meal.</b> <code>plan</code> is a flat list; the schedule <code>matrix</code> only sets how many portions are active. So “room” in the week is <code>roomInWeek</code> = active portions minus open meals, and variety counts the whole plan. A variety warning points at meal ids, not slots. This was checked against <code>renderWeek</code> and <code>mealCard</code> before the rules were written.</li>
+<li><b>Pure rules in <code>logic.js</code></b>: <code>useSoon</code> (best-by within a window, expired included), <code>suggestFromPantry</code> (saved recipes by matched soon-to-expire ingredients, using <code>requirementsFor</code> so sub-ingredients count), <code>recordWaste</code> and <code>wasteSummary</code> (monthly), <code>pantrySort</code>, <code>varietyWarnings</code>, <code>surprisePlan</code> (takes an injected <code>rng</code>), <code>copyLastWeek</code>, <code>saveTemplate</code> / <code>renameTemplate</code> / <code>deleteTemplate</code> / <code>applyTemplate</code>, and <code>cookHistoryLine</code>. The last takes the translator as an argument so the logic module reads no language state.</li>
+<li><b>Adding meals</b> (Surprise me, Copy last week, applying a template) goes through <code>addMealsWithUndo</code> in <code>ui.js</code>. It takes the same snapshot as <code>withUndo</code>, plus the schedule matrix, which the snapshot does not cover.</li>
+<li><b>Discard</b> goes through <code>withUndo</code>. Its snapshot now includes <code>waste</code>, so Undo removes the entry and puts the stock back. The editor’s “Discard…” never writes stock itself, because stock is not part of the editor draft.</li></ul>
+
+<h2>Laptop editor (S6)</h2>
+<ul><li><b>Separate build.</b> <code>tools/build-editor.mjs</code> inlines <code>js/logic.js</code>, <code>js/i18n.js</code> and the editor sources (<code>tools/editor/</code>) into <code>docs/MealPrep_Editor.html</code>. Export keywords and the editor’s import lines are removed. The build fails if an import is left, if the inlined code does not parse, or if the page would load anything from outside.</li>
+<li><b>One set of rules.</b> The editor calls <code>upsertIngredient</code>, <code>deleteIngredient</code>, <code>addEssential</code>, <code>removeEssential</code>, <code>parseBackup</code>, <code>summarizeRestore</code> and <code>backupCounts</code> from <code>logic.js</code>. It does not copy them. <code>buildBackup</code> is used only to convert an older backup file once.</li>
+<li><b>Raw envelope.</b> The editor edits the backup it opened, not a migrated state, so unknown fields survive. <code>docView</code> gives the rules a state-shaped view whose arrays are the document’s own arrays; <code>syncDoc</code> writes replaced arrays back. The export is the same envelope with a new <code>exportedAt</code>.</li>
+<li><b>No persistence.</b> Nothing is written to <code>localStorage</code>, IndexedDB or cookies, and nothing is requested from the network. Closing with unsaved changes asks for confirmation. Opening another file replaces the first, after the same confirmation.</li>
+<li><b>Validation.</b> <code>validateDoc</code> returns each problem with its place; errors block the download and warnings (a reference to a missing ingredient) do not. The editor’s text is in <code>EDITOR_DICT</code> in <code>editor-core.js</code>, not in the app dictionary.</li>
+<li><b>Not in the service worker or the source bundle.</b> The editor is not in <code>ASSETS</code>. The bundle builder skips <code>docs/MealPrep_Editor.html</code>; the editor source is embedded like any other source file.</li></ul>
+
+<h2>Calculations</h2><h2>Calculations</h2>
 <ul><li>Needs = sum over uncooked meals with servings &gt; 0 of (ingredient amount × servings). Children of the chosen dressings and style (ingredients whose <code>parent</code> matches) are added the same way.</li>
 <li>Shopping rows = needs + enabled weekly defaults − pantry stock. Rows with nothing left to buy are hidden.</li>
 <li><code>choosePacks</code> searches package combinations for the least waste, then the fewest packages. Its work is capped so unusual sizes cannot freeze the UI.</li>
-<li>Cooking subtracts the needs of open meals from stock (never below zero) and marks those meals cooked. Receiving credits needed amount plus package leftover.</li></ul>
+<li>Cooking subtracts each open meal’s needs from stock in turn (never below zero), records what that meal took in <code>usage</code>, and marks it cooked. Undo after cooking and “Mark as not cooked” put back exactly that usage. A meal cooked before <code>usage</code> existed restores nothing, and the confirm text says so. Receiving credits needed amount plus package leftover.</li>
+<li>Restock: for an ingredient with <code>min</code>, needed = max(needs, min) − stock. A line whose minimum is what drives the amount is labelled “Restock”. Ingredients without <code>min</code> are unaffected.</li>
+<li>Start new week (<code>startNewWeek</code>) drops cooked meals, clears shopping ticks and off-list items, and keeps uncooked meals and the schedule. It first stores the week’s meal snapshots in <code>lastWeek</code>, unless the week was empty.</li>
+<li><b>Use soon</b>: a best-by date is in the window when <code>dayDiff(today, bestBy) ≤ days</code> (default 3). Today and today plus three are both in; four days out is not. Days are whole calendar days, so the device’s clock day decides.</li>
+<li><b>Waste</b> takes the lesser of the amount asked for and the stock on hand, so stock never goes below zero. Nothing to take records nothing and returns <code>null</code>. The monthly summary includes a date from the first day to the day before the next month.</li>
+<li><b>Variety</b>: a protein or style is warned about when its count in the plan is greater than the limit. Equal to the limit is fine.</li>
+<li><b>Surprise me and templates</b> only fill the room. A candidate that would push its protein or style past the limit is skipped. Applying a template sets the schedule, then adds its meals while there is room; planned meals are never removed or changed.</li>
+<li><b>Cooking history</b>: cooking a meal from a recipe sets <code>lastCooked</code> to today and adds one to <code>cookCount</code>. The line says “Never cooked” without a count, “today”, then days, then weeks (a week is seven days, rounded down).</li></ul>
 
 <h2>Storage</h2>
 <table><tr><th>Key</th><th>Purpose</th></tr>
 <tr><td><code>mealprep.state</code></td><td>The saved state, written on every change.</td></tr>
+<tr><td><code>mealprep.ui</code></td><td>UI preferences only: recent searches (last 5) and which gesture hints were dismissed. Never part of a backup and never read by logic.js.</td></tr>
 <tr><td><code>mealprep.state.unreadable</code></td><td>Raw copy of stored data that could not be parsed. Never overwritten silently.</td></tr>
 <tr><td>Older keys (<code>mealprep.v13</code> and earlier)</td><td>Read once if <code>mealprep.state</code> is absent, then migrated. They are never deleted or modified.</td></tr></table>
 <p><code>migrate()</code> accepts current, older and hand-edited data, never throws, and returns a complete valid state: unique ids and names, numeric fields coerced, checks converted from names to ids, essentials linked to ingredients.</p>
 
 <h2>Backup format</h2>
 <p>JSON envelope <code>{format: "MealPrep Planner backup", schemaVersion, exportedAt, data}</code>. <code>schemaVersion</code> identifies the data layout so older backups stay restorable; it is not an application release number. <code>parseBackup</code> also reads two older shapes. Restore previews first, then replaces state, and rolls back if rendering fails.</p>
+<p>Two restore modes. <b>Replace</b> (default) takes the backup as it is. <b>Merge</b> (<code>mergeBackup</code>) matches ingredients by id, then by name ignoring case, and updates matches from the backup, pantry stock included. Unmatched ingredients are added, and a name clash gets a “ (2)” suffix. Saved recipes match by id. This week’s plan, meal matrix and shopping ticks are kept. <code>summarizeRestore</code> gives the counts the preview shows for the chosen mode. Both are pure functions in <code>logic.js</code>.</p>
+<p>CSV exports (<code>shoppingCsv</code>, <code>pantryCsv</code>) quote fields and are written with a UTF-8 byte-order mark so Excel reads accents correctly.</p>
 
 <h2>Offline strategy</h2>
-<p>The service worker pre-caches the shell and then serves every same-origin request network-first, falling back to the cache after four seconds or on failure. Because fresh files always win when online, publishing a change needs no cache-name bump. Activation deletes any cache whose name differs from the current one.</p>
+<p>The service worker pre-caches the shell and then serves every same-origin request network-first, falling back to the cache after four seconds or on failure. Because fresh files always win when online, publishing a change needs no cache-name bump. Activation deletes caches whose names start with <code>mealprep-</code> and are not the current one. The site may share its origin with other projects, so other caches are left alone. Only complete 200 responses are cached.</p>
+<p><b>Share target.</b> Android posts a shared backup to <code>index.html</code>. The service worker stores the file under <code>./__share-import__</code> in the <code>mealprep-offline</code> cache and redirects to <code>index.html?import=1</code>. The app reads and deletes that entry once, then opens the restore preview.</p>
 
 <h2>Deployment</h2>
 <p>Upload all files with their relative paths and serve over HTTPS. Locally: <code>python3 -m http.server</code> and open <code>http://localhost:8000</code> (localhost counts as a secure context). Adding a JavaScript file means adding it to <code>ASSETS</code> in <code>service-worker.js</code>.</p>
 
 <h2>Testing</h2>
-<p><code>node --test</code> runs the unit tests with no dependencies. They cover requirements, cooking, renames, duplicate names, migration of malformed data, packages, essentials, recipes and backup round-trips.</p>
+<p><code>node --test</code> runs the unit tests with no dependencies. They cover requirements, cooking, renames, duplicate names, migration of malformed data, packages, essentials, recipes, backup round-trips, swipe direction, search, recent searches, undo snapshots and the status line (<code>tests/s4-interactions.test.mjs</code>).</p>
 </main></body></html>

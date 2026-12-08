@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setLang, autoWords } from '../js/i18n.js';
+
+setLang('en');
+const EN = autoWords();
 import {
   migrate, defaultState, requirements, shoppingRows, choosePacks, packText, applyCook, receivePurchases,
   upsertIngredient, deleteIngredient, addEssential, removeEssential, newMeal, saveMealAsRecipe,
@@ -126,19 +130,19 @@ test('receiving purchases credits whole packages, including leftover', () => {
 
 test('saving a recipe again keeps its favourite flag; save-as-new creates another', () => {
   const S = sample();
-  const d = saveMealAsRecipe(S, 'm1');
+  const d = saveMealAsRecipe(S, 'm1', false, EN);
   d.favorite = true;
-  const again = saveMealAsRecipe(S, 'm1');
+  const again = saveMealAsRecipe(S, 'm1', false, EN);
   assert.equal(again.id, d.id);
   assert.equal(S.saved[0].favorite, true);
   assert.equal(S.saved.length, 1);
-  const other = saveMealAsRecipe(S, 'm1', true);
+  const other = saveMealAsRecipe(S, 'm1', true, EN);
   assert.notEqual(other.id, d.id);
   assert.equal(S.saved.length, 2);
 });
 
 test('duplicate meal inserts a copy after the original without a recipe link', () => {
-  const S = sample(); saveMealAsRecipe(S, 'm1');
+  const S = sample(); saveMealAsRecipe(S, 'm1', false, EN);
   const copy = duplicateMeal(S, 'm1');
   assert.equal(S.plan.length, 2);
   assert.equal(S.plan[1].id, copy.id);
@@ -146,7 +150,7 @@ test('duplicate meal inserts a copy after the original without a recipe link', (
 });
 
 test('adding a saved recipe to the plan uses its default servings and updates Recent', () => {
-  const S = sample(); const d = saveMealAsRecipe(S, 'm1'); S.recent = [];
+  const S = sample(); const d = saveMealAsRecipe(S, 'm1', false, EN); S.recent = [];
   const m = addSavedToPlan(S, d.id);
   assert.equal(m.servings, 4);
   assert.equal(m.source, d.id);

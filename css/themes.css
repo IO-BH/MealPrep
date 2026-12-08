@@ -1,18 +1,34 @@
+/* Theme presets and semantic color tokens. Presets set the surface and action colors; the tokens keep text on them readable. */
+
+/* Presets (the default Sunset theme is the :root values) */
 :root{--bg:#fff8ef;--card:#fffdfa;--ink:#39271f;--muted:#80695d;--line:#ead4c3;--a:#cd623c;--soft:#f5dfcd;--danger:#aa3340}
 :root[data-theme='espresso']{--bg:#201510;--card:#302019;--ink:#fff1e7;--muted:#d1aa95;--line:#664536;--a:#f2855c;--soft:#4b3126}
 :root[data-theme='sage']{--bg:#f4f7f0;--card:#fcfff9;--ink:#243128;--muted:#66766b;--line:#ccd8cb;--a:#568465;--soft:#dfeadd;--danger:#a94545}
 :root[data-theme='ocean']{--bg:#f1f8fb;--card:#fbfeff;--ink:#17303c;--muted:#617985;--line:#cbdde5;--a:#297c9b;--soft:#dceef4;--danger:#ae3e4a}
 :root[data-theme='berry']{--bg:#fff5f8;--card:#fffafd;--ink:#3d2432;--muted:#816577;--line:#ead1dc;--a:#a94f76;--soft:#f3dce6;--danger:#a9333f}
 :root[data-theme='slate']{--bg:#161a20;--card:#232a33;--ink:#f1f5f8;--muted:#aab5c1;--line:#414b57;--a:#6387b5;--soft:#303a46;--danger:#cf5963}
-:root{--on-primary:#fff;--on-secondary:var(--ink);--on-danger:#fff;--on-success:#fff;--success:#2e7d32;--warning:#8a5a00;--warning-bg:#fff0c7;--focus:#005fcc;--disabled-bg:#d9ddd8;--disabled-text:#59615b}
-/* Contrast-safe semantic theme tokens */
 
-.btn,.tab.on,.serve.on,.toggle.on,.chip.on,.matrixBtn.on,.meal-toggle.on,.pill.on,.navBtn.on .navIcon{color:var(--on-primary)!important}.btn{background:var(--a);border-color:var(--a)}
-.btn.secondary,.secondary,.themeBtn.on,.navBtn.on{background:var(--soft);color:var(--on-secondary)!important;border-color:var(--line)}
-.btn.danger,.danger{background:var(--danger);color:var(--on-danger)!important}.active-green{background:var(--success)!important;color:var(--on-success)!important;border-color:var(--success)!important}
+/* Semantic tokens (used by app.css and mobile.css) */
+:root{--on-primary:#fff;--on-secondary:var(--ink);--on-danger:#fff;--on-success:#fff;--success:#2e7d32;--warning:#8a5a00;--warning-bg:#fff0c7;--focus:#005fcc;--disabled-bg:#d9ddd8;--disabled-text:#59615b}
+
+/* Contrast-safe semantic theme colors. This file loads after app.css and before mobile.css,
+   so equal-specificity rules here win over app.css by order, and mobile.css can override them. */
+.btn,.toggle.on,.chip.on,.matrixBtn.on,.navBtn.on .navIcon{color:var(--on-primary)}
+.btn{background:var(--a);border-color:var(--a)}
+.btn.secondary,.secondary,.themeBtn.on,.navBtn.on{background:var(--soft);color:var(--on-secondary);border-color:var(--line)}
+.btn.danger,.danger{background:var(--danger);color:var(--on-danger)}
+
+/* The only !important here: a disabled control must look disabled whatever button style it has. */
 button:disabled,input:disabled,select:disabled,textarea:disabled{background:var(--disabled-bg)!important;color:var(--disabled-text)!important;opacity:1;cursor:not-allowed}
+
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .field input,.field select,.field textarea,.search{background:var(--card);color:var(--ink);border-color:var(--line)}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}.stocklow{color:var(--danger)}
-.themePreview{color:var(--preview-text,var(--ink))}.themePreview span{color:var(--preview-muted,var(--muted))}.themePreview button{color:var(--preview-button-text,var(--on-primary))}
-.contrastStatus{margin-top:7px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:.76rem;line-height:1.45}.contrastStatus strong{display:block}.contrastPass{color:var(--success)}.contrastAdjusted{color:var(--warning)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+
+/* Preview and contrast report inside the theme sheet */
+.themePreview{color:var(--preview-text,var(--ink))}
+.themePreview span{color:var(--preview-muted,var(--muted))}
+.themePreview button{color:var(--preview-button-text,var(--on-primary))}
+.contrastStatus strong{display:block}
+.contrastPass{color:var(--success)}
+.contrastAdjusted{color:var(--warning)}

@@ -39,17 +39,25 @@ export function load() {
     replaceState(migrate(JSON.parse(raw)));
     return key === STORAGE_KEY ? 'ok' : 'upgraded';
   } catch {
-    try { if (localStorage.getItem(UNREADABLE_KEY) !== raw) localStorage.setItem(UNREADABLE_KEY, raw); } catch { /* ignore */ }
+    // Keep the first copy of unreadable data: an existing copy is never overwritten.
+    try { if (localStorage.getItem(UNREADABLE_KEY) == null) localStorage.setItem(UNREADABLE_KEY, raw); } catch { /* ignore */ }
     replaceState(migrate(null));
     return 'unreadable';
   }
 }
 
+let lastSaveOk = true;
+
+/** False when the last save() failed: the status line then says the data is not saved. */
+export const saveHealthy = () => lastSaveOk;
+
 export function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+    lastSaveOk = true;
     return true;
   } catch {
+    lastSaveOk = false;
     if (!saveWarned) { saveWarned = true; toast(t('data.saveFailed'), 5000); }
     return false;
   }

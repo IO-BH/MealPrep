@@ -1,0 +1,2868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MealPrep laptop editor</title>
+<style>
+  :root { --bg:#f4f7f0; --card:#fff; --ink:#243128; --muted:#5b6b5f; --line:#ccd8cb; --accent:#568465; --warn:#8a5a00; --bad:#9b1c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header.top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:12px 18px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header.top h1 { font-size:18px; margin:0; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  button, .btn { font:inherit; padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary, .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.danger { color:var(--bad); }
+  input, select, textarea { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); min-width:0; }
+  input[type=number] { width:100%; }
+  main { padding:14px 18px 40px; max-width:1400px; margin:0 auto; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .tabs button[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .split { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(0, 2fr); gap:14px; align-items:start; }
+  @media (max-width: 860px) { .split { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .list { max-height:70vh; overflow:auto; }
+  .list button { display:block; width:100%; text-align:left; margin:0 0 4px; border-radius:6px; border-color:transparent; }
+  .list button[aria-current=true] { border-color:var(--accent); background:#e7eee4; }
+  .list small { color:var(--muted); display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
+  .grid label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  .grid label.wide { grid-column:1 / -1; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 12px; }
+  .checks label { display:flex; gap:4px; align-items:center; color:var(--ink); font-size:14px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  td input, td select { width:100%; }
+  .pkg-table td, .pkg-table th { padding:4px; }
+  .notice { padding:10px 12px; border-radius:8px; margin:0 0 12px; background:#e7eee4; border-left:4px solid var(--accent); }
+  .problems { padding:10px 12px; border-radius:8px; margin:0 0 12px; background:#fff7e6; border-left:4px solid var(--warn); }
+  .problems.blocked { background:#fdecec; border-left-color:var(--bad); }
+  .problems ul { margin:6px 0 0; padding-left:20px; }
+  .muted { color:var(--muted); }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:36px 18px; text-align:center; color:var(--muted); background:var(--card); }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:18px; max-width:min(680px, 94vw); width:100%; }
+  dialog::backdrop { background:rgba(20,30,22,.35); }
+  dialog h2 { margin:0 0 10px; font-size:18px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px; }
+  .sep { margin-top:14px; padding-top:10px; border-top:1px solid var(--line); }
+  h3 { font-size:15px; margin:16px 0 8px; }
+  .addrow { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-top:10px; }
+  .addrow label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 data-ed="title">MealPrep laptop editor</h1>
+  <div class="actions">
+    <label class="btn" for="file"><span data-ed="open">Open backup…</span></label>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <button type="button" id="exportBtn" data-act="export" data-ed="export" disabled>Export…</button>
+    <button type="button" data-act="help" data-ed="help">Help</button>
+    <button type="button" data-act="lang" data-ed="langToggle">Español</button>
+  </div>
+</header>
+<main id="app" aria-live="polite"></main>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<script type="module">
+// ---- js/logic.js
+/*
+ * Pure data rules for MealPrep. No DOM, no storage, no globals.
+ * Every function takes the state object explicitly, so it can be tested in Node.
+ */
+
+const TYPES = [
+  'Protein', 'Carb', 'Hot Veggie', 'Cold Veggie', 'Hot and Cold Veggie',
+  'Style', 'Dressing', 'Dressing Ingredient', 'Weekly Essential',
+];
+const ESSENTIAL_TYPE = 'Weekly Essential';
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const SLOTS = ['Lunch', 'Dinner', 'Snack'];
+const THEMES = ['sunset', 'espresso', 'sage', 'ocean', 'berry', 'slate'];
+const BACKUP_FORMAT = 'MealPrep Planner backup';
+const BACKUP_SCHEMA = 'mealprep.backup.v1'; // data-format marker, not a release name
+/* S5: why an ingredient was thrown away, and the variety limit range (repeats per week). */
+const WASTE_REASONS = ['expired', 'spoiled', 'left-over', 'other'];
+const VARIETY_DEFAULT = 2, VARIETY_MIN = 1, VARIETY_MAX = 7;
+
+/* ---------- small helpers ---------- */
+
+let seq = 0;
+const uid = () =>
+  Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
+
+const str = (v) => (v == null ? '' : String(v).trim());
+const num = (v, d = 0) => { const n = +v; return Number.isFinite(n) ? n : d; };
+const nonneg = (v, d = 0) => Math.max(0, num(v, d));
+const strList = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const lc = (s) => String(s ?? '').toLowerCase();
+const r6 = (n) => Math.round(n * 1e6) / 1e6;
+
+const fmt = (n) => {
+  n = num(n);
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+};
+
+/* ---------- default state and migration ---------- */
+
+function detectLang() {
+  const l = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  return l.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
+function defaultMatrix() {
+  return Object.fromEntries(DAYS.map((d) => [d, { Lunch: true, Dinner: true, Snack: false }]));
+}
+
+function defaultState(lang = detectLang()) {
+  return {
+    ingredients: [], saved: [], plan: [], checks: {}, recent: [], essentials: [], extras: [], storeOrders: {},
+    theme: 'sunset', customTheme: null, lang: lang === 'es' ? 'es' : 'en',
+    matrix: defaultMatrix(),
+    waste: [], templates: [], lastWeek: [], settings: { varietyMax: VARIETY_DEFAULT },
+  };
+}
+
+/** The schedule matrix: every day and slot is a boolean; a missing value falls back to the default (Snack off). */
+function cleanMatrix(mx) {
+  const src = mx && typeof mx === 'object' ? mx : {};
+  const out = {};
+  for (const d of DAYS) {
+    out[d] = {};
+    for (const sl of SLOTS) {
+      out[d][sl] = src[d] && typeof src[d][sl] === 'boolean' ? src[d][sl] : sl !== 'Snack';
+    }
+  }
+  return out;
+}
+
+/** Repeats allowed per week before a warning: a whole number from 1 to 7, default 2. */
+function cleanVariety(v) {
+  if (v == null || v === '') return VARIETY_DEFAULT;
+  const n = Math.round(+v);
+  return Number.isFinite(n) ? Math.min(VARIETY_MAX, Math.max(VARIETY_MIN, n)) : VARIETY_DEFAULT;
+}
+
+function newEssentialIngredient(name) {
+  return { id: uid(), item: name, type: ESSENTIAL_TYPE, parent: '', q: 1, unit: 'unit', stock: 0, pkgs: [], notes: '' };
+}
+
+/** Calendar-valid YYYY-MM-DD, or '' (best-by dates). */
+function cleanDate(v) {
+  const s = str(v);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? '' : s;
+}
+
+/** 'expired', 'soon' (3 days or less), 'ok', or '' without a date. todayIso is YYYY-MM-DD. */
+function bestByStatus(bestBy, todayIso) {
+  const d = cleanDate(bestBy), today = cleanDate(todayIso);
+  if (!d || !today) return '';
+  const days = Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
+  return days < 0 ? 'expired' : days <= 3 ? 'soon' : 'ok';
+}
+
+/** "Keep at least" amount in the ingredient's unit: a positive number, or 0 for none. */
+function cleanMin(v) {
+  const n = num(v);
+  return n > 0 ? r6(n) : 0;
+}
+
+/** A count-unit conversion: 1 <ingredient unit> = per <unit>. Returns null when unusable. */
+function cleanConv(c) {
+  if (!c || typeof c !== 'object') return null;
+  const per = num(c.per), unit = str(c.unit);
+  return per > 0 && unit ? { per, unit } : null;
+}
+
+/** Keeps every package field of the current model and drops anything malformed. */
+function cleanPkg(p) {
+  const o = { label: str(p.label), qty: nonneg(p.qty) };
+  const unit = str(p.unit);
+  if (unit) o.unit = unit;
+  if (p.preferred === true) o.preferred = true;
+  const barcode = str(p.barcode);
+  if (barcode) o.barcode = barcode;
+  const store = str(p.store);
+  if (store) o.store = store;
+  if (p.price !== '' && p.price != null && Number.isFinite(+p.price) && +p.price >= 0) o.price = +p.price;
+  return o;
+}
+
+/** At most one package per ingredient is preferred: the first one wins. */
+function onePreferred(pkgs) {
+  let seen = false;
+  for (const p of pkgs) {
+    if (!p.preferred) continue;
+    if (seen) delete p.preferred;
+    seen = true;
+  }
+  return pkgs;
+}
+
+function normPkgs(i) {
+  if (Array.isArray(i.pkgs)) {
+    return onePreferred(i.pkgs
+      .filter((p) => p && typeof p === 'object')
+      .map(cleanPkg)
+      .filter((p) => p.label || p.qty));
+  }
+  const out = [];
+  if (num(i.p1) > 0) out.push({ label: str(i.l1) || 'Package', qty: num(i.p1) });
+  if (num(i.p2) > 0) out.push({ label: str(i.l2) || 'Package', qty: num(i.p2) });
+  return out;
+}
+
+function normMeal(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = {
+    ...m,
+    id: str(m.id) || uid(),
+    name: str(m.name),
+    protein: str(m.protein), carb: str(m.carb), style: str(m.style),
+    servings: Math.max(0, Math.round(num(m.servings, 1))),
+    cold: strList(m.cold ?? m.veggies), hot: strList(m.hot), dressings: strList(m.dressings),
+    open: m.open !== false,
+    source: m.source ? str(m.source) : null,
+    cooked: !!m.cooked,
+  };
+  out.custom = !!(m.custom && out.name);
+  delete out.veggies;
+  return out;
+}
+
+/**
+ * Turns anything that looks like saved state (current, older, or hand-edited)
+ * into a complete, valid state object. Never throws on bad input.
+ */
+function migrate(raw) {
+  const x = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const s = defaultState(x.lang === 'es' || x.lang === 'en' ? x.lang : detectLang());
+
+  const ct = x.customTheme;
+  if (ct && isHex(ct.primary) && isHex(ct.secondary)) {
+    s.customTheme = { primary: ct.primary, secondary: ct.secondary, mode: ct.mode === 'dark' ? 'dark' : 'light' };
+  }
+  s.theme = typeof x.theme === 'string' && x.theme ? x.theme : x.dark ? 'espresso' : 'sunset';
+  if (s.theme === 'custom' ? !s.customTheme : !THEMES.includes(s.theme)) s.theme = 'sunset';
+  // Device-only: the date of the last backup made on this device. Never part of a backup file.
+  const lastBackup = str(x.lastBackup);
+  if (lastBackup && Number.isFinite(Date.parse(lastBackup))) s.lastBackup = lastBackup;
+
+  // Ingredients: unique ids, unique case-insensitive names.
+  const ids = new Set(), names = new Set();
+  for (const i of Array.isArray(x.ingredients) ? x.ingredients : []) {
+    if (!i || typeof i !== 'object') continue;
+    const base = str(i.item);
+    if (!base) continue;
+    let item = base, n = 2;
+    while (names.has(lc(item))) item = `${base} (${n++})`;
+    names.add(lc(item));
+    let id = str(i.id);
+    if (!id || ids.has(id)) id = uid();
+    ids.add(id);
+    const type = TYPES.includes(i.type) ? i.type : 'Protein';
+    const out = {
+      id, item, type,
+      parent: type === 'Dressing Ingredient' ? str(i.parent) : '',
+      q: nonneg(i.q), unit: str(i.unit) || 'unit', stock: nonneg(i.stock),
+      pkgs: normPkgs(i), notes: str(i.notes),
+    };
+    const conv = cleanConv(i.conv), bestBy = cleanDate(i.bestBy), min = cleanMin(i.min);
+    if (conv) out.conv = conv;
+    if (bestBy) out.bestBy = bestBy;
+    if (min) out.min = min;
+    s.ingredients.push(out);
+  }
+
+  // Weekly essentials are links to ingredients.
+  const linked = new Set();
+  for (const e of Array.isArray(x.essentials) ? x.essentials : []) {
+    if (!e || typeof e !== 'object') continue;
+    const name = str(e.name);
+    let ing = s.ingredients.find((i) => i.id === str(e.ingredientId)) ||
+              s.ingredients.find((i) => lc(i.item) === lc(name));
+    if (!ing) {
+      if (!name) continue;
+      ing = newEssentialIngredient(name);
+      s.ingredients.push(ing);
+    }
+    if (linked.has(ing.id)) continue;
+    linked.add(ing.id);
+    s.essentials.push({
+      id: str(e.id) || uid(), ingredientId: ing.id, name: ing.item,
+      qty: e.qty == null ? 1 : nonneg(e.qty, 1), needed: e.needed !== false,
+    });
+  }
+
+  s.plan = (Array.isArray(x.plan) ? x.plan : []).map(normMeal).filter(Boolean);
+  s.saved = (Array.isArray(x.saved) ? x.saved : Array.isArray(x.savedMeals) ? x.savedMeals : [])
+    .map(normMeal).filter(Boolean).map(withCookHistory);
+  const savedIds = new Set(s.saved.map((m) => m.id));
+
+  // S5 additions: all optional, all clean. Nothing here is required by older data.
+  s.waste = (Array.isArray(x.waste) ? x.waste : []).filter((w) => w && typeof w === 'object')
+    .map((w) => ({
+      id: str(w.id) || uid(), ingredientId: str(w.ingredientId), qty: nonneg(w.qty), unit: str(w.unit),
+      reason: WASTE_REASONS.includes(w.reason) ? w.reason : 'other', date: cleanDate(w.date),
+    }))
+    .filter((w) => w.ingredientId && w.qty > 0);
+  s.templates = (Array.isArray(x.templates) ? x.templates : []).filter((tp) => tp && typeof tp === 'object')
+    .map((tp) => ({
+      id: str(tp.id) || uid(), name: str(tp.name), matrix: cleanMatrix(tp.matrix),
+      plan: (Array.isArray(tp.plan) ? tp.plan : []).map(normMeal).filter(Boolean).map(snapshotMeal),
+    }))
+    .filter((tp) => tp.name);
+  s.lastWeek = (Array.isArray(x.lastWeek) ? x.lastWeek : []).map(normMeal).filter(Boolean).map(snapshotMeal);
+  s.settings = { varietyMax: cleanVariety(x.settings && x.settings.varietyMax) };
+  s.recent = strList(x.recent).filter((id) => savedIds.has(id));
+
+  // Shopping checks are keyed by ingredient id. Older data used names.
+  if (x.checks && typeof x.checks === 'object') {
+    for (const [k, v] of Object.entries(x.checks)) {
+      if (!v) continue;
+      const ing = s.ingredients.find((i) => i.id === k) || s.ingredients.find((i) => i.item === k);
+      if (ing) s.checks[ing.id] = true;
+    }
+  }
+
+  s.extras = (Array.isArray(x.extras) ? x.extras : [])
+    .filter((e) => e && typeof e === 'object')
+    .map((e) => ({ id: str(e.id) || uid(), name: str(e.name), qty: nonneg(e.qty), unit: str(e.unit), checked: e.checked === true }))
+    .filter((e) => e.name);
+  if (x.storeOrders && typeof x.storeOrders === 'object' && !Array.isArray(x.storeOrders)) {
+    for (const [k, v] of Object.entries(x.storeOrders)) {
+      const store = str(k), cats = [...new Set(strList(v))];
+      if (store && cats.length) s.storeOrders[store] = cats;
+    }
+  }
+
+  s.matrix = cleanMatrix(x.matrix);
+  return s;
+}
+
+/** A saved recipe's cooking history: a clean last-cooked date and a positive count, or neither. */
+function withCookHistory(r) {
+  const out = { ...r };
+  const last = cleanDate(r.lastCooked), count = Math.max(0, Math.round(num(r.cookCount)));
+  if (last) out.lastCooked = last; else delete out.lastCooked;
+  if (count > 0) out.cookCount = count; else delete out.cookCount;
+  return out;
+}
+
+/* ---------- lookups ---------- */
+
+const byId = (S, id) => S.ingredients.find((i) => i.id === id);
+const byName = (S, name) => S.ingredients.find((i) => i.item === name);
+const ofType = (S, type) => S.ingredients.filter((i) => i.type === type);
+const veggies = (S, type) => S.ingredients.filter((i) => i.type === type || i.type === 'Hot and Cold Veggie');
+
+/* ---------- meals ---------- */
+
+const isBlankMeal = (m) => !m.protein && !m.carb && !m.style && !(m.custom && m.name);
+
+/**
+ * Automatic meal name. `w` holds the words for the current language (see autoWords in i18n.js),
+ * so logic.js never reads the language itself: { meal, riceBowl, bowl, wraps, short, rice, quinoa, tortilla }.
+ */
+function autoName(m, w) {
+  const p = (Object.hasOwn(w.short, m.protein) ? w.short[m.protein] : '') || m.protein || w.meal;
+  const c = m.carb || '', st = m.style || '';
+  if (w.rice.test(c)) return [st, p, w.riceBowl].filter(Boolean).join(' ');
+  if (w.quinoa.test(c)) return [st, p, c, w.bowl].filter(Boolean).join(' ');
+  if (w.tortilla.test(c)) return [st, p, w.wraps].filter(Boolean).join(' ');
+  return [st, p, c].filter(Boolean).join(' ');
+}
+
+const mealTitle = (m, w) => (m.custom && m.name ? m.name : autoName(m, w));
+const mealMeta = (m) =>
+  [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].filter(Boolean).join(' · ');
+
+function newMeal(base = {}) {
+  // usage and cookedBefore (what cooking took, and the recipe's history before it) belong to one cooked meal only.
+  // lastCooked and cookCount belong to the saved recipe, never to a meal copied from it.
+  const { id, open, cooked, favorite, defaultServings, usage, cookedBefore, lastCooked, cookCount, ...rest } = structuredClone(base);
+  return normMeal({ name: '', custom: false, servings: 1, ...rest, id: uid(), open: true, cooked: false });
+}
+
+/**
+ * A meal as a plain snapshot for lastWeek and templates: no id, no cook state, no link to a recipe.
+ * Deleting a saved recipe later cannot break a snapshot.
+ */
+function snapshotMeal(m) {
+  const { id, open, cooked, usage, cookedBefore, source, favorite, defaultServings, ...rest } = structuredClone(m);
+  return rest;
+}
+
+function duplicateMeal(S, id) {
+  const i = S.plan.findIndex((m) => m.id === id);
+  if (i < 0) return null;
+  const copy = newMeal({ ...S.plan[i], source: null });
+  S.plan.splice(i + 1, 0, copy);
+  return copy;
+}
+
+/** Saves a planned meal as a reusable recipe. asNew=true always creates a new recipe. */
+function saveMealAsRecipe(S, mealId, asNew = false, words) {
+  const m = S.plan.find((x) => x.id === mealId);
+  if (!m) return null;
+  const id = asNew || !m.source ? uid() : m.source;
+  const { usage, cookedBefore, ...copy } = structuredClone(m);
+  const d = normMeal({ ...copy, id, defaultServings: m.servings, source: null, open: false, cooked: false });
+  d.name = mealTitle(m, words);
+  d.custom = true;
+  const j = S.saved.findIndex((x) => x.id === id);
+  if (j >= 0) {
+    // Re-saving keeps the recipe's favorite and cooking history.
+    const old = S.saved[j];
+    d.favorite = old.favorite;
+    if (old.lastCooked) d.lastCooked = old.lastCooked;
+    if (old.cookCount) d.cookCount = old.cookCount;
+    S.saved[j] = d;
+  } else S.saved.unshift(d);
+  m.source = id;
+  S.recent = [id, ...S.recent.filter((x) => x !== id)].slice(0, 10);
+  return d;
+}
+
+function addSavedToPlan(S, recipeId) {
+  const r = S.saved.find((x) => x.id === recipeId);
+  if (!r) return null;
+  const m = newMeal({ ...r, servings: r.defaultServings || r.servings, source: r.id });
+  S.plan.push(m);
+  S.recent = [r.id, ...S.recent.filter((x) => x !== r.id)].slice(0, 10);
+  return m;
+}
+
+function savedFilterCandidates(S, filter) {
+  if (filter === 'Protein' || filter === 'Carb' || filter === 'Style') return ofType(S, filter);
+  if (filter === 'Ingredient') return S.ingredients.filter((i) => i.type !== 'Style');
+  return [];
+}
+
+function filterSaved(S, { query = '', filter = 'All', have = new Set() } = {}) {
+  const q = lc(query);
+  let rows = S.saved
+    .map((m) => ({ m, score: [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].filter((x) => have.has(x)).length }))
+    .filter(({ m }) => !q || lc(`${m.name} ${mealMeta(m)}`).includes(q));
+  if (filter === 'Favorites') rows = rows.filter(({ m }) => m.favorite);
+  if (filter === 'Recent') {
+    rows = rows.filter(({ m }) => S.recent.includes(m.id))
+      .sort((a, b) => S.recent.indexOf(a.m.id) - S.recent.indexOf(b.m.id));
+  }
+  if (have.size) rows = rows.filter((r) => r.score === have.size).sort((a, b) => a.m.name.localeCompare(b.m.name));
+  return rows;
+}
+
+/* ---------- planner ---------- */
+
+const activePortions = (S) =>
+  DAYS.reduce((n, d) => n + SLOTS.filter((sl) => S.matrix[d][sl]).length, 0);
+
+/** Meals that have not been cooked yet (whatever their servings). */
+const openMeals = (S) => S.plan.filter((m) => !m.cooked);
+/** Meals that still need ingredients: not cooked and at least one serving. */
+const isActiveMeal = (m) => !m.cooked && m.servings > 0;
+const activeMeals = (S) => S.plan.filter(isActiveMeal);
+
+function distributePortions(S, total = activePortions(S)) {
+  const meals = openMeals(S);
+  if (!meals.length) return false;
+  const base = Math.floor(total / meals.length), rem = total % meals.length;
+  meals.forEach((m, i) => { m.servings = base + (i < rem ? 1 : 0); });
+  return true;
+}
+
+/* ---------- requirements, shopping, packages ---------- */
+
+/** One implementation used by both shopping and cooking. */
+function requirementsFor(S, meals) {
+  const map = new Map();
+  const add = (x, q) => {
+    if (!x || !(q > 0)) return;
+    const r = map.get(x.id) || { x, q: 0 };
+    r.q += q;
+    map.set(x.id, r);
+  };
+  for (const m of meals) {
+    const n = m.servings;
+    for (const name of [m.protein, m.carb, ...m.cold, ...m.hot]) {
+      if (!name) continue;
+      const x = byName(S, name);
+      if (x) add(x, x.q * n);
+    }
+    for (const parent of [m.style, ...m.dressings]) {
+      if (!parent) continue;
+      for (const c of S.ingredients) if (c.parent === parent) add(c, c.q * n);
+    }
+  }
+  return [...map.values()];
+}
+const requirements = (S) => requirementsFor(S, activeMeals(S));
+
+/* ---------- units and conversion ---------- */
+
+/** Mass to grams, volume to millilitres. oz is treated as weight. Keys are lower case. */
+const UNIT_FACTORS = {
+  g: ['mass', 1], kg: ['mass', 1000], oz: ['mass', 28.349523125], lb: ['mass', 453.59237],
+  ml: ['volume', 1], l: ['volume', 1000], tsp: ['volume', 4.92892159375],
+  tbsp: ['volume', 14.78676478125], cup: ['volume', 236.5882365],
+};
+
+function unitFamily(u) {
+  return UNIT_FACTORS[lc(str(u))]?.[0] ?? null;
+}
+
+/**
+ * Converts qty between units. Same unit is unchanged; mass and volume convert by factor.
+ * A count unit (breast, dozen, …) converts to mass or volume only through `conv`,
+ * which means 1 <count unit> = conv.per conv.unit. Anything else returns null.
+ */
+function convert(qty, from, to, conv) {
+  const a = lc(str(from)), b = lc(str(to));
+  if (!a || !b) return null;
+  if (a === b) return qty;
+  const fa = UNIT_FACTORS[a], fb = UNIT_FACTORS[b];
+  if (fa && fb) return fa[0] === fb[0] ? r6(qty * fa[1] / fb[1]) : null;
+  const c = cleanConv(conv);
+  if (!c || !UNIT_FACTORS[lc(c.unit)]) return null;
+  if (!fa && fb) return convert(qty * c.per, c.unit, b);   // count → measure
+  if (fa && !fb) {                                          // measure → count
+    const m = convert(qty, a, c.unit);
+    return m == null ? null : r6(m / c.per);
+  }
+  return null;
+}
+
+/** Size of a package in the ingredient's own unit, or null when it cannot be converted. */
+function pkgSizeInIngredientUnit(x, p) {
+  if (!p.unit || lc(p.unit) === lc(x.unit)) return p.qty;
+  return convert(p.qty, p.unit, x.unit, x.conv);
+}
+
+const pkgLabel = (p) => p.label || `${fmt(p.qty)}${p.unit ? ` ${p.unit}` : ''}`;
+
+/** Packages with a size that can be used in this ingredient's unit, in stored order. */
+function usablePkgs(x) {
+  return (x.pkgs || [])
+    .filter((p) => p.qty > 0)
+    .map((p) => ({ p, size: pkgSizeInIngredientUnit(x, p) }))
+    .filter((u) => u.size > 0);
+}
+
+/**
+ * Finds the package combination that covers `need` (ingredient unit) with the least waste,
+ * then the fewest packages, then the most preferred package. Packages that cannot be
+ * converted are skipped and listed in `unusable`. Work is bounded so odd sizes cannot freeze the app.
+ */
+function choosePacks(x, need) {
+  const usable = usablePkgs(x);
+  const unusable = (x.pkgs || []).filter((p) => p.qty > 0 && !(pkgSizeInIngredientUnit(x, p) > 0)).map(pkgLabel);
+  const configured = usable.length > 0;
+  if (!configured || !(need > 0)) return { configured, parts: [], leftover: 0, total: Math.max(0, need), unusable };
+  const options = usable.map((u) => ({ ...u, size: r6(u.size) }));
+  const pref = options.findIndex((o) => o.p.preferred);
+  const EPS = 1e-9;
+  let best = null, budget = 200000;
+  const counts = new Array(options.length).fill(0);
+
+  const consider = (total, count) => {
+    if (total + EPS < need) return;
+    const left = Math.max(0, total - need);
+    const prefCount = pref >= 0 ? counts[pref] : 0;
+    const better = !best || left < best.left - EPS ||
+      (Math.abs(left - best.left) <= EPS && (count < best.count || (count === best.count && prefCount > best.prefCount)));
+    if (better) best = { left, count, prefCount, counts: [...counts], total };
+  };
+  (function walk(i, total, count) {
+    if (budget <= 0) return;
+    if (i === options.length) { budget--; consider(total, count); return; }
+    for (let k = 0; ; k++) {
+      counts[i] = k;
+      walk(i + 1, total + k * options[i].size, count + k);
+      if (total + k * options[i].size + EPS >= need || budget <= 0) break;
+    }
+    counts[i] = 0;
+  })(0, 0, 0);
+
+  if (!best) {
+    const k = Math.ceil(need / options[0].size - EPS);
+    best = { left: k * options[0].size - need, count: k, prefCount: 0, counts: options.map((_, i) => (i === 0 ? k : 0)), total: k * options[0].size };
+  }
+  return {
+    configured: true,
+    parts: options.map((o, i) => ({ label: o.p.label, qty: o.p.qty, unit: o.p.unit || '', size: o.size, count: best.counts[i] }))
+      .filter((p) => p.count > 0),
+    leftover: r6(best.left),
+    total: r6(best.total),
+    unusable,
+  };
+}
+
+/** "2 × Tray (500 g)" for packages with their own unit; "1 × Small + 1 × Big" for legacy ones. */
+const packText = (pack) =>
+  pack.parts.map((p) => `${p.count} × ${p.unit ? (p.label ? `${p.label} (${fmt(p.qty)} ${p.unit})` : `${fmt(p.qty)} ${p.unit}`) : (p.label || fmt(p.qty))}`).join(' + ');
+
+/** How many packs of the preferred (or first usable) package the pantry stock is worth. */
+function stockInPacks(x) {
+  const usable = usablePkgs(x);
+  const pick = usable.find((u) => u.p.preferred) || usable[0];
+  if (!pick) return null;
+  return { packs: r6((x.stock || 0) / pick.size), label: pkgLabel(pick.p) };
+}
+
+/** Rows for the shopping list: meal requirements plus weekly defaults, minus pantry stock. */
+function shoppingRows(S) {
+  const map = new Map();
+  for (const r of requirements(S)) map.set(r.x.id, { x: r.x, q: r.q, sources: new Set(['meals']) });
+  for (const e of S.essentials) {
+    if (!e.needed || !(e.qty > 0)) continue;
+    const x = byId(S, e.ingredientId);
+    if (!x) continue;
+    const r = map.get(x.id) || { x, q: 0, sources: new Set() };
+    r.q += e.qty;
+    r.sources.add('essential');
+    map.set(x.id, r);
+  }
+  // An ingredient with a "keep at least" amount joins the list even when no meal or default needs it.
+  for (const x of S.ingredients) if (x.min > 0 && !map.has(x.id)) map.set(x.id, { x, q: 0, sources: new Set() });
+  return [...map.values()]
+    .map((r) => {
+      const min = r.x.min || 0;
+      // Buy enough for the meals and defaults, and never end below the keep-at-least amount.
+      const needed = r6(Math.max(0, Math.max(r.q, min) - r.x.stock));
+      const sources = [...r.sources];
+      if (needed > 1e-9 && min > r.q) sources.push('restock');
+      return { x: r.x, q: r.q, sources, needed };
+    })
+    .filter((r) => r.needed > 1e-9)
+    .map((r) => ({ ...r, pack: choosePacks(r.x, r.needed) }));
+}
+
+function sortShoppingRows(rows, mode, checks = {}) {
+  const byName_ = (a, b) => a.x.item.localeCompare(b.x.item);
+  const copy = [...rows];
+  if (mode === 'name') return copy.sort(byName_);
+  if (mode === 'status') return copy.sort((a, b) => (!!checks[a.x.id] - !!checks[b.x.id]) || byName_(a, b));
+  return copy.sort((a, b) => a.x.type.localeCompare(b.x.type) || byName_(a, b));
+}
+
+/**
+ * Cooking uses up ingredients for every open meal, one meal after another (stock is clamped at 0,
+ * so a shared ingredient is only partly available to later meals). Each meal records what it
+ * actually took in `usage`, so un-cooking can put exactly that back.
+ */
+function applyCook(S, ids = null, today = '') {
+  // ids limits cooking to those meals (the per-meal swipe and menu item); null means every open meal.
+  const meals = ids ? S.plan.filter((m) => ids.includes(m.id) && isActiveMeal(m)) : activeMeals(S);
+  const items = new Set();
+  const day = cleanDate(today);
+  for (const m of meals) {
+    const usage = [];
+    for (const { x, q } of requirementsFor(S, [m])) {
+      const before = x.stock;
+      x.stock = r6(Math.max(0, before - q));
+      usage.push({ id: x.id, q: r6(before - x.stock) });
+      items.add(x.id);
+    }
+    m.usage = usage;
+    m.cooked = true;
+    // S5 cooking history: a meal from a saved recipe counts as one more cook of that recipe on `today`.
+    const recipe = m.source ? S.saved.find((r) => r.id === m.source) : null;
+    if (recipe && day) {
+      m.cookedBefore = { lastCooked: recipe.lastCooked || null, cookCount: recipe.cookCount || 0 };
+      recipe.lastCooked = day;
+      recipe.cookCount = (recipe.cookCount || 0) + 1;
+    }
+  }
+  return { meals: meals.length, items: items.size };
+}
+
+/**
+ * Un-cooks one meal and puts back what it took from the pantry. A meal cooked before usage was
+ * recorded has nothing to put back (legacy: true).
+ */
+function uncookMeal(S, mealId) {
+  const m = S.plan.find((x) => x.id === mealId);
+  if (!m || !m.cooked) return { changed: false, legacy: false };
+  const legacy = !Array.isArray(m.usage);
+  for (const u of m.usage || []) {
+    const x = byId(S, u.id);
+    if (x && u.q > 0) x.stock = r6(x.stock + u.q);
+  }
+  // Cooking history goes back to what it was before this meal was cooked.
+  const recipe = m.source ? S.saved.find((r) => r.id === m.source) : null;
+  if (recipe && m.cookedBefore) {
+    if (m.cookedBefore.lastCooked) recipe.lastCooked = m.cookedBefore.lastCooked; else delete recipe.lastCooked;
+    if (m.cookedBefore.cookCount > 0) recipe.cookCount = m.cookedBefore.cookCount; else delete recipe.cookCount;
+  }
+  delete m.cookedBefore;
+  delete m.usage;
+  m.cooked = false;
+  return { changed: true, legacy };
+}
+
+/** Un-cooks several meals (the Undo after cooking). Returns how many changed. */
+function uncookMeals(S, mealIds) {
+  return mealIds.reduce((n, id) => n + (uncookMeal(S, id).changed ? 1 : 0), 0);
+}
+
+/**
+ * Starts next week: drops cooked meals, clears shopping ticks and off-list items.
+ * Uncooked meals and the weekly schedule are kept. Returns the counts for the confirm text.
+ */
+function newWeekCounts(S) {
+  return {
+    removed: S.plan.filter((m) => m.cooked).length,
+    cleared: Object.values(S.checks).filter(Boolean).length,
+    extras: S.extras.length,
+  };
+}
+
+function startNewWeek(S) {
+  const counts = newWeekCounts(S);
+  // S5: keep this week's meals for "Copy last week". An empty week does not replace the stored one.
+  if (S.plan.length) S.lastWeek = S.plan.map(snapshotMeal);
+  S.plan = S.plan.filter((m) => !m.cooked);
+  S.checks = {};
+  S.extras = [];
+  return counts;
+}
+
+/** True when there is at least one planned meal and every one of them is cooked. */
+const allPlannedCooked = (S) => S.plan.length > 0 && S.plan.every((m) => m.cooked);
+
+/** Pantry stock is below the ingredient's "keep at least" amount (both in the ingredient's unit). */
+const isLow = (x) => (x.min || 0) > 0 && (x.stock || 0) < x.min;
+
+/** Adds checked purchases to the pantry, including the leftover from whole packages. */
+function receivePurchases(S) {
+  const rows = shoppingRows(S).filter((r) => S.checks[r.x.id]);
+  for (const r of rows) {
+    r.x.stock = r6(r.x.stock + r.needed + r.pack.leftover);
+    delete S.checks[r.x.id];
+  }
+  return rows.length;
+}
+
+/** Pantry ± step, in the ingredient's unit: the preferred usable package, else the first usable one, else 1. */
+function pantryStep(x) {
+  const usable = usablePkgs(x);
+  const pick = usable.find((u) => u.p.preferred) || usable[0];
+  return pick ? pick.size : 1;
+}
+const setStock = (x, v) => { x.stock = r6(Math.max(0, num(v))); return x.stock; };
+
+/* ---------- ingredients ---------- */
+
+function ingredientRefCount(S, name) {
+  return [...S.plan, ...S.saved].filter((m) =>
+    [m.protein, m.carb, m.style, ...m.cold, ...m.hot, ...m.dressings].includes(name)).length;
+}
+
+function renameReferences(S, from, to) {
+  const swap = (v) => (v === from ? to : v);
+  for (const m of [...S.plan, ...S.saved]) {
+    for (const k of ['protein', 'carb', 'style']) m[k] = swap(m[k]);
+    m.cold = m.cold.map(swap); m.hot = m.hot.map(swap); m.dressings = m.dressings.map(swap);
+  }
+  for (const i of S.ingredients) if (i.parent === from) i.parent = to;
+}
+
+/**
+ * Changes an ingredient's unit without changing what its packages mean.
+ * Packages without their own unit are pinned to the old unit first. With convertAmounts,
+ * stock and the per-serving amount are converted (factor from the old unit to the new one).
+ * Returns { pinned, factor } where factor is null when nothing was converted.
+ */
+function changeUnit(x, newUnit, { convertAmounts = false, conv } = {}) {
+  const oldUnit = x.unit;
+  const to = str(newUnit) || 'unit';
+  const pinned = (x.pkgs || []).filter((p) => !p.unit).length;
+  if (lc(oldUnit) === lc(to)) return { pinned: 0, factor: null };
+  for (const p of x.pkgs || []) if (!p.unit) p.unit = oldUnit;
+  let factor = null;
+  if (convertAmounts) {
+    factor = convert(1, oldUnit, to, conv ?? x.conv);
+    if (factor != null) x.stock = r6(x.stock * factor);
+    else factor = null;
+  }
+  x.unit = to;
+  return { pinned, factor };
+}
+
+/** Creates (id=null) or updates an ingredient. Renames propagate to meals and sub-ingredients. */
+function upsertIngredient(S, draft, id = null, { convertAmounts = false } = {}) {
+  const item = str(draft.item);
+  if (!item) return { error: 'empty' };
+  const clash = S.ingredients.find((i) => i.id !== id && lc(i.item) === lc(item));
+  if (clash) return { error: 'duplicate', name: clash.item };
+  const x = id ? byId(S, id) : null;
+  if (id && !x) return { error: 'missing' };
+  const type = TYPES.includes(draft.type) ? draft.type : 'Protein';
+  const unit = str(draft.unit) || 'unit';
+  const conv = cleanConv(draft.conv);
+  const bestBy = cleanDate(draft.bestBy);
+  let min = cleanMin(draft.min);
+  const pkgs = (draft.pkgs || []).map(cleanPkg).filter((p) => p.label || p.qty);
+  const old = x ? x.item : null;
+  let q = nonneg(draft.q), factor = null;
+  if (x && lc(x.unit) !== lc(unit)) {
+    // Packages from before the unit model keep the old unit; amounts convert only on request.
+    const oldUnit = x.unit;
+    for (const p of pkgs) if (!p.unit) p.unit = oldUnit;
+    const res = changeUnit(x, unit, { convertAmounts, conv });
+    factor = res.factor;
+    if (factor != null) { q = r6(q * factor); min = r6(min * factor); }
+  }
+  onePreferred(pkgs);
+  const fields = {
+    item, type,
+    parent: type === 'Dressing Ingredient' ? str(draft.parent) : '',
+    q, unit, pkgs, notes: str(draft.notes),
+  };
+  if (!x) {
+    const n = { id: uid(), stock: 0, ...fields };
+    if (conv) n.conv = conv;
+    if (bestBy) n.bestBy = bestBy;
+    if (min) n.min = min;
+    S.ingredients.push(n);
+    return { ok: true, id: n.id };
+  }
+  Object.assign(x, fields);
+  if (conv) x.conv = conv; else delete x.conv;
+  if (bestBy) x.bestBy = bestBy; else delete x.bestBy;
+  if (min) x.min = min; else delete x.min;
+  if (old !== item) renameReferences(S, old, item);
+  for (const e of S.essentials) if (e.ingredientId === x.id) e.name = x.item;
+  return { ok: true, id, factor };
+}
+
+function deleteIngredient(S, id) {
+  const x = byId(S, id);
+  if (!x) return false;
+  S.ingredients = S.ingredients.filter((i) => i.id !== id);
+  S.essentials = S.essentials.filter((e) => e.ingredientId !== id);
+  delete S.checks[id];
+  for (const i of S.ingredients) if (i.parent === x.item) i.parent = '';
+  return true;
+}
+
+/* ---------- quick add, voice, barcodes, sample pantry ---------- */
+
+const NUMBER_WORDS = {
+  en: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, half: 0.5, dozen: 12 },
+  es: { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, media: 0.5, medio: 0.5, docena: 12 },
+};
+/* Spoken unit words → the app's unit names. Only these are read as units; anything else stays in the name. */
+const UNIT_WORDS = {
+  en: { pound: 'lb', pounds: 'lb', lb: 'lb', lbs: 'lb', ounce: 'oz', ounces: 'oz', oz: 'oz', gram: 'g', grams: 'g', g: 'g',
+    kilo: 'kg', kilos: 'kg', kg: 'kg', liter: 'L', liters: 'L', litre: 'L', litres: 'L', l: 'L',
+    milliliter: 'ml', milliliters: 'ml', ml: 'ml', cup: 'cup', cups: 'cup', tablespoon: 'tbsp', tablespoons: 'tbsp', tbsp: 'tbsp',
+    teaspoon: 'tsp', teaspoons: 'tsp', tsp: 'tsp' },
+  es: { libra: 'lb', libras: 'lb', lb: 'lb', onza: 'oz', onzas: 'oz', oz: 'oz', gramo: 'g', gramos: 'g', g: 'g',
+    kilo: 'kg', kilos: 'kg', kg: 'kg', litro: 'L', litros: 'L', l: 'L', mililitro: 'ml', mililitros: 'ml', ml: 'ml',
+    taza: 'cup', tazas: 'cup', cucharada: 'tbsp', cucharadas: 'tbsp', cucharadita: 'tsp', cucharaditas: 'tsp' },
+};
+const FILLER = new Set(['of', 'de', 'del']);
+const DOZEN = new Set(['dozen', 'docena']);
+
+/**
+ * Reads a spoken line such as "two pounds of chicken thighs" or "tres huevos".
+ * Pure: the result fills the form, and nothing is saved from it.
+ */
+function parseQuickAdd(text, lang = 'en') {
+  const L = lang === 'es' ? 'es' : 'en';
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
+  let qty = 1, unit = 'unit';
+  let i = 0;
+  const first = words[0] ? lc(words[0]) : '';
+  if (first && (/^\d+([.,]\d+)?$/.test(first) || NUMBER_WORDS[L][first] != null)) {
+    qty = /\d/.test(first) ? Number(first.replace(',', '.')) : NUMBER_WORDS[L][first];
+    i = 1;
+    if (words[i] && DOZEN.has(lc(words[i]))) { qty *= 12; unit = 'unit'; i++; }   // "a dozen", "un docena"
+    else if (words[i] && UNIT_WORDS[L][lc(words[i])]) { unit = UNIT_WORDS[L][lc(words[i])]; i++; }
+  }
+  while (i < words.length && FILLER.has(lc(words[i]))) i++;
+  const name = words.slice(i).join(' ');
+  return { name, qty: qty > 0 ? qty : 1, unit };
+}
+
+/** The ingredient and package that carry this barcode, or null. Duplicate codes resolve to the first match. */
+function findByBarcode(S, code) {
+  const c = str(code);
+  if (!c) return null;
+  for (const ingredient of S.ingredients) {
+    const pkg = (ingredient.pkgs || []).find((p) => p.barcode === c);
+    if (pkg) return { ingredient, pkg };
+  }
+  return null;
+}
+
+/** Adds sample ingredients whose names are not in the pantry yet (case-insensitive). Returns how many were added. */
+function loadStarter(S, items) {
+  let added = 0;
+  for (const it of Array.isArray(items) ? items : []) {
+    if (S.ingredients.some((i) => lc(i.item) === lc(it.item))) continue;
+    if (upsertIngredient(S, it).ok) added++;
+  }
+  return added;
+}
+
+/* ---------- weekly essentials ---------- */
+
+function addEssential(S, name) {
+  const n = str(name);
+  if (!n) return { status: 'empty' };
+  let x = S.ingredients.find((i) => lc(i.item) === lc(n));
+  if (!x) { x = newEssentialIngredient(n); S.ingredients.push(x); }
+  const existing = S.essentials.find((e) => e.ingredientId === x.id);
+  if (existing) { existing.needed = true; return { status: 'exists' }; }
+  S.essentials.push({ id: uid(), ingredientId: x.id, name: x.item, qty: 1, needed: true });
+  return { status: 'added' };
+}
+
+/** Removes the default. The auto-created ingredient goes too, unless it holds stock. */
+function removeEssential(S, id) {
+  const e = S.essentials.find((x) => x.id === id);
+  if (!e) return false;
+  S.essentials = S.essentials.filter((x) => x.id !== id);
+  const x = byId(S, e.ingredientId);
+  if (x && x.type === ESSENTIAL_TYPE && x.stock === 0 && !ingredientRefCount(S, x.item)) deleteIngredient(S, x.id);
+  return true;
+}
+
+/* ---------- S5: pantry and planning rules ---------- */
+
+/*
+ * How the week is modelled: a planned meal has no day or slot of its own. The schedule matrix only
+ * says how many portions are active, so "room" in the week is the active portions not yet taken by
+ * an open meal. Variety counts the whole plan; nothing points at a particular day.
+ */
+
+/** Whole days from one YYYY-MM-DD to another (to minus from). NaN when either is not a date. */
+function dayDiff(from, to) {
+  const a = cleanDate(from), b = cleanDate(to);
+  if (!a || !b) return NaN;
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+}
+
+/** Portions in the schedule that no open meal has taken yet. Never negative. */
+const roomInWeek = (S) => Math.max(0, activePortions(S) - openMeals(S).length);
+
+/**
+ * Ingredients whose best-by date is `days` or fewer days after `today`, expired ones included.
+ * Sorted by date, then name. Returns { x, days } where days < 0 means expired. Undated ones are left out.
+ */
+function useSoon(S, today, days = 3) {
+  if (!cleanDate(today)) return [];
+  return S.ingredients
+    .map((x) => ({ x, days: dayDiff(today, x.bestBy) }))
+    .filter((u) => Number.isFinite(u.days) && u.days <= days)
+    .sort((a, b) => a.days - b.days || a.x.item.localeCompare(b.x.item));
+}
+
+/**
+ * Saved recipes that use soon-to-expire ingredients, most matches first. Sub-ingredients count, because
+ * requirementsFor is the same rule shopping uses. Ties go to the higher stock on hand, then the name.
+ * Returns { recipe, matched: [ingredient], stock } and leaves out recipes with no match.
+ */
+function suggestFromPantry(S, today, days = 3) {
+  const soon = new Set(useSoon(S, today, days).map((u) => u.x.id));
+  if (!soon.size) return [];
+  const rows = [];
+  for (const r of S.saved) {
+    // A recipe with no default servings still counts its ingredients once.
+    const reqs = requirementsFor(S, [{ ...r, servings: r.defaultServings || r.servings || 1 }]);
+    const matched = reqs.map((q) => q.x).filter((x) => soon.has(x.id));
+    if (!matched.length) continue;
+    rows.push({ recipe: r, matched, stock: matched.reduce((n, x) => n + (x.stock || 0), 0) });
+  }
+  return rows.sort((a, b) => b.matched.length - a.matched.length || b.stock - a.stock ||
+    a.recipe.name.localeCompare(b.recipe.name));
+}
+
+/**
+ * Takes `qty` out of an ingredient's stock as waste. The amount taken is clamped to the stock on hand,
+ * so stock never goes below 0. Returns the waste entry, or null for an unknown ingredient or nothing to take.
+ * The entry records the amount actually taken, in the ingredient's unit.
+ */
+function recordWaste(S, ingredientId, qty, reason, today) {
+  const x = byId(S, ingredientId);
+  if (!x) return null;
+  const taken = r6(Math.min(Math.max(0, num(qty)), x.stock || 0));
+  if (!(taken > 0)) return null;
+  x.stock = r6(x.stock - taken);
+  const entry = {
+    id: uid(), ingredientId, qty: taken, unit: x.unit,
+    reason: WASTE_REASONS.includes(reason) ? reason : 'other', date: cleanDate(today) || '',
+  };
+  if (!Array.isArray(S.waste)) S.waste = [];
+  S.waste.push(entry);
+  return entry;
+}
+
+/**
+ * Waste recorded in the calendar month that starts at `monthStart` (any date in that month works).
+ * Returns the total entry count and one row per ingredient, most wasted first (by amount, then count).
+ */
+function wasteSummary(waste, monthStart) {
+  const first = cleanDate(monthStart);
+  if (!first) return { count: 0, rows: [] };
+  const day1 = `${first.slice(0, 8)}01`;
+  const next = new Date(`${day1}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const end = next.toISOString().slice(0, 10);
+  const perIngredient = new Map();
+  let count = 0;
+  for (const w of Array.isArray(waste) ? waste : []) {
+    const date = cleanDate(w && w.date);
+    if (!date || date < day1 || date >= end) continue;
+    count++;
+    const row = perIngredient.get(w.ingredientId) || { ingredientId: w.ingredientId, unit: w.unit || '', qty: 0, count: 0 };
+    row.qty = r6(row.qty + num(w.qty));
+    row.count++;
+    perIngredient.set(w.ingredientId, row);
+  }
+  return { count, rows: [...perIngredient.values()].sort((a, b) => b.qty - a.qty || b.count - a.count) };
+}
+
+/**
+ * Pantry order. 'category' is type then name. 'bestBy' puts the soonest date first, then name;
+ * items without a best-by date come last, by name. Returns a new array.
+ */
+function pantrySort(rows, mode = 'category') {
+  const byItem = (a, b) => a.item.localeCompare(b.item);
+  if (mode === 'bestBy') {
+    return [...rows].sort((a, b) => {
+      const da = cleanDate(a.bestBy), db = cleanDate(b.bestBy);
+      if (da && db) return da.localeCompare(db) || byItem(a, b);
+      if (da || db) return da ? -1 : 1;
+      return byItem(a, b);
+    });
+  }
+  return [...rows].sort((a, b) => a.type.localeCompare(b.type) || byItem(a, b));
+}
+
+/**
+ * Variety: protein and style names that appear more than `varietyMax` times in the plan. Each row
+ * lists the meal ids that use it. Empty names are not counted. Most repeated first.
+ */
+function varietyWarnings(S, varietyMax = VARIETY_DEFAULT) {
+  const max = cleanVariety(varietyMax);
+  const out = [];
+  for (const kind of ['protein', 'style']) {
+    const groups = new Map();
+    for (const m of S.plan) {
+      const name = m[kind];
+      if (!name) continue;
+      const g = groups.get(name) || { kind, name, meals: [] };
+      g.meals.push(m.id);
+      groups.set(name, g);
+    }
+    for (const g of groups.values()) {
+      if (g.meals.length > max) out.push({ ...g, count: g.meals.length });
+    }
+  }
+  return out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Plan counts per protein and style, for the variety checks below. */
+function varietyCounts(plan) {
+  const counts = { protein: new Map(), style: new Map() };
+  for (const m of plan) {
+    for (const kind of ['protein', 'style']) if (m[kind]) counts[kind].set(m[kind], (counts[kind].get(m[kind]) || 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * Surprise me: fills the room in the week from saved recipes, favorites first, then recent ones, then the
+ * rest. Each tier is shuffled with `rng` (a function returning 0 to 1; inject a seeded one in tests).
+ * A recipe is skipped when adding it would push its protein or style past `varietyMax`.
+ * Adds to S.plan and returns the meals added, so the UI can offer Undo for exactly those.
+ */
+function surprisePlan(S, rng = Math.random, varietyMax = VARIETY_DEFAULT) {
+  const room = roomInWeek(S);
+  if (room <= 0 || !S.saved.length) return [];
+  const max = cleanVariety(varietyMax);
+  const shuffle = (list) => {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const recent = S.recent.map((id) => S.saved.find((r) => r.id === id)).filter(Boolean);
+  const favorites = shuffle(S.saved.filter((r) => r.favorite));
+  const recentOnly = recent.filter((r) => !r.favorite);
+  const rest = shuffle(S.saved.filter((r) => !r.favorite && !recent.includes(r)));
+  const counts = varietyCounts(S.plan);
+  const fits = (r) => ['protein', 'style'].every((k) => !r[k] || (counts[k].get(r[k]) || 0) < max);
+  const added = [];
+  for (const r of [...favorites, ...recentOnly, ...rest]) {
+    if (added.length >= room) break;
+    if (!fits(r)) continue;
+    const m = newMeal({ ...r, servings: r.defaultServings || r.servings, source: r.id });
+    S.plan.push(m);
+    added.push(m);
+    for (const k of ['protein', 'style']) if (r[k]) counts[k].set(r[k], (counts[k].get(r[k]) || 0) + 1);
+  }
+  return added;
+}
+
+/** Copy last week: the stored week's meal snapshots fill the room in order. Returns the meals added. */
+function copyLastWeek(S) {
+  const room = roomInWeek(S);
+  if (room <= 0 || !S.lastWeek.length) return [];
+  const added = S.lastWeek.slice(0, room).map((snap) => newMeal(snap));
+  S.plan.push(...added);
+  return added;
+}
+
+/** Saves this week as a template: its schedule matrix and its meal snapshots. Returns the template, or null without a name. */
+function saveTemplate(S, name, id = uid()) {
+  const n = str(name);
+  if (!n) return null;
+  const tpl = { id, name: n, matrix: cleanMatrix(S.matrix), plan: S.plan.map(snapshotMeal) };
+  if (!Array.isArray(S.templates)) S.templates = [];
+  S.templates.push(tpl);
+  return tpl;
+}
+
+function renameTemplate(S, id, name) {
+  const tpl = S.templates.find((x) => x.id === id), n = str(name);
+  if (!tpl || !n) return false;
+  tpl.name = n;
+  return true;
+}
+
+function deleteTemplate(S, id) {
+  const before = S.templates.length;
+  S.templates = S.templates.filter((x) => x.id !== id);
+  return S.templates.length < before;
+}
+
+/**
+ * Applies a template: its schedule replaces the current one, then its meals fill the room in the week.
+ * Planned meals are never overwritten or removed. Returns the meals added.
+ */
+function applyTemplate(S, id) {
+  const tpl = S.templates.find((x) => x.id === id);
+  if (!tpl) return [];
+  S.matrix = cleanMatrix(tpl.matrix);
+  const room = roomInWeek(S);
+  const added = tpl.plan.slice(0, room).map((snap) => newMeal(snap));
+  S.plan.push(...added);
+  return added;
+}
+
+/**
+ * Cooking history line for a saved recipe, e.g. "Last cooked 3 weeks ago · cooked 5 times".
+ * `tr` is the translator (t from i18n.js) so this stays free of language state. Plural keys use .one and .other.
+ */
+function cookHistoryLine(recipe, today, tr) {
+  const last = cleanDate(recipe && recipe.lastCooked);
+  const count = Math.max(0, Math.round(num(recipe && recipe.cookCount)));
+  if (!last || !count) return tr('cook.never');
+  const plural = (key, n) => tr(`${key}.${n === 1 ? 'one' : 'other'}`, { n });
+  const ago = dayDiff(last, today);
+  let when;
+  if (!Number.isFinite(ago) || ago <= 0) when = tr('cook.lastToday');
+  else if (ago < 7) when = plural('cook.daysAgo', ago);
+  else when = plural('cook.weeksAgo', Math.floor(ago / 7));
+  return `${when} · ${plural('cook.times', count)}`;
+}
+
+/* ---------- backup ---------- */
+
+function buildBackup(S) {
+  return {
+    format: BACKUP_FORMAT,
+    schemaVersion: BACKUP_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    data: {
+      lang: S.lang, theme: S.theme, customTheme: S.customTheme, matrix: S.matrix,
+      ingredients: S.ingredients, savedMeals: S.saved, currentMealPlan: S.plan,
+      weeklyEssentials: S.essentials, shoppingChecks: S.checks, recent: S.recent,
+      extras: S.extras, storeOrders: S.storeOrders,
+      waste: S.waste, templates: S.templates, lastWeek: S.lastWeek, settings: S.settings,
+    },
+  };
+}
+
+/** Reads current and older backup shapes. Throws Error('invalid') for anything else. */
+function parseBackup(raw, current) {
+  if (raw && raw.format === BACKUP_FORMAT && raw.data && typeof raw.data === 'object') {
+    const d = raw.data;
+    if (!Array.isArray(d.ingredients)) throw new Error('invalid');
+    return {
+      meta: { exportedAt: raw.exportedAt || null, legacy: false },
+      state: migrate({
+        ...current, lang: d.lang ?? current.lang, theme: d.theme ?? current.theme,
+        customTheme: d.customTheme ?? null, matrix: d.matrix, ingredients: d.ingredients,
+        saved: d.savedMeals, plan: d.currentMealPlan, essentials: d.weeklyEssentials,
+        checks: d.shoppingChecks, recent: d.recent, extras: d.extras, storeOrders: d.storeOrders,
+        waste: d.waste, templates: d.templates, lastWeek: d.lastWeek, settings: d.settings,
+      }),
+    };
+  }
+  if (raw && raw.schema === 'mealprep.ingredients.v1' && Array.isArray(raw.ingredients)) {
+    return { meta: { legacy: true }, state: migrate({ ...current, ingredients: raw.ingredients }) };
+  }
+  if (raw && typeof raw === 'object' &&
+      (Array.isArray(raw.ingredients) || Array.isArray(raw.saved) || Array.isArray(raw.savedMeals))) {
+    return {
+      meta: { legacy: true },
+      state: migrate({ ...current, ...raw, saved: raw.saved || raw.savedMeals || current.saved }),
+    };
+  }
+  throw new Error('invalid');
+}
+
+const backupCounts = (s) => ({
+  ingredients: s.ingredients.length, recipes: s.saved.length, meals: s.plan.length, essentials: s.essentials.length,
+});
+
+/* ---------- backup age ---------- */
+
+const localDay = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+
+/**
+ * Whole calendar days (on this device) since the last backup: 0 means today.
+ * Returns null when there was no backup or the stored date is not a date.
+ */
+function backupAge(lastBackupISO, now = new Date()) {
+  const last = str(lastBackupISO);
+  const when = Date.parse(last);
+  const today = now instanceof Date ? now : new Date(now);
+  if (!last || !Number.isFinite(when) || Number.isNaN(today.getTime())) return null;
+  const days = Math.round((localDay(today) - localDay(new Date(when))) / 864e5);
+  return Math.max(0, days);
+}
+
+/* ---------- restore: summary and merge ---------- */
+
+/* Field order does not count as a change: a stored record and its backup copy can list fields differently. */
+const canonical = (v) => JSON.stringify(v, (k, x) =>
+  (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+const sameJson = (a, b) => canonical(a) === canonical(b);
+
+/**
+ * What a restore would add, change or remove, per section. Sections are matched by id
+ * (ingredients by id, weekly defaults by ingredient, planned meals and recipes by id).
+ * Pantry stock counts ingredients whose stock differs.
+ */
+function summarizeRestore(current, incoming) {
+  const out = {};
+  const diff = (key, a, b, keyOf) => {
+    const before = new Map(a.map((x) => [keyOf(x), x]));
+    const after = new Map(b.map((x) => [keyOf(x), x]));
+    let added = 0, changed = 0, removed = 0;
+    for (const [k, x] of after) {
+      if (!before.has(k)) added++;
+      else if (!sameJson(before.get(k), x)) changed++;
+    }
+    for (const k of before.keys()) if (!after.has(k)) removed++;
+    out[key] = { added, changed, removed };
+  };
+  diff('saved', current.saved, incoming.saved, (m) => m.id);
+  diff('plan', current.plan, incoming.plan, (m) => m.id);
+  diff('ingredients', current.ingredients, incoming.ingredients, (i) => i.id);
+  diff('essentials', current.essentials, incoming.essentials, (e) => e.ingredientId);
+  const stock = new Map(current.ingredients.map((i) => [i.id, i.stock]));
+  out.pantry = { changed: incoming.ingredients.filter((i) => stock.has(i.id) && stock.get(i.id) !== i.stock).length };
+  return out;
+}
+
+/**
+ * Merge restore. Ingredients match by id, else by name (case-insensitive): a match is updated from
+ * the backup (including pantry stock), and an unmatched one is added. A name that would clash
+ * gets a " (2)" suffix. Saved recipes match by id. Weekly defaults are added when missing.
+ * This week's plan, meal matrix and shopping ticks are kept. Extras and store orders are taken
+ * from the backup only when the current data has none. Returns a new state; `current` is untouched.
+ */
+function mergeBackup(current, incoming) {
+  const S = structuredClone(current);
+  const taken = (name, except) => S.ingredients.some((i) => i !== except && lc(i.item) === lc(name));
+  const uniqueName = (name, except) => {
+    let n = name, k = 2;
+    while (taken(n, except)) n = `${name} (${k++})`;
+    return n;
+  };
+  const resultId = new Map();   // backup ingredient id -> id in the merged state
+
+  for (const inc of incoming.ingredients) {
+    const hit = S.ingredients.find((i) => i.id === inc.id) || S.ingredients.find((i) => lc(i.item) === lc(inc.item));
+    if (hit) {
+      const oldName = hit.item;
+      const item = uniqueName(inc.item, hit);
+      S.ingredients[S.ingredients.indexOf(hit)] = { ...structuredClone(inc), id: hit.id, item };
+      if (oldName !== item) renameReferences(S, oldName, item);
+      resultId.set(inc.id, hit.id);
+    } else {
+      const item = uniqueName(inc.item);
+      S.ingredients.push({ ...structuredClone(inc), item });
+      resultId.set(inc.id, inc.id);
+    }
+  }
+
+  for (const e of incoming.essentials) {
+    const ingredientId = resultId.get(e.ingredientId);
+    if (!ingredientId || S.essentials.some((x) => x.ingredientId === ingredientId)) continue;
+    const x = byId(S, ingredientId);
+    const id = S.essentials.some((y) => y.id === e.id) ? uid() : e.id;
+    S.essentials.push({ ...e, id, ingredientId, name: x ? x.item : e.name });
+  }
+
+  for (const r of incoming.saved) {
+    const j = S.saved.findIndex((x) => x.id === r.id);
+    const copy = structuredClone(r);
+    if (j >= 0) S.saved[j] = copy; else S.saved.push(copy);
+  }
+
+  if (!S.extras.length && incoming.extras.length) S.extras = structuredClone(incoming.extras);
+  if (!Object.keys(S.storeOrders).length && Object.keys(incoming.storeOrders).length) {
+    S.storeOrders = structuredClone(incoming.storeOrders);
+  }
+
+  // S5: waste entries and templates are added by id (a clash keeps the current copy). Waste follows
+  // the ingredient it was recorded against, even when a name match changed its id. Settings and the
+  // current week's snapshot stay as they are; the backup's last week fills in only when there is none.
+  S.waste = S.waste || []; S.templates = S.templates || []; S.lastWeek = S.lastWeek || [];
+  const wasteIds = new Set(S.waste.map((w) => w.id));
+  for (const w of incoming.waste || []) {
+    if (wasteIds.has(w.id)) continue;
+    wasteIds.add(w.id);
+    S.waste.push({ ...structuredClone(w), ingredientId: resultId.get(w.ingredientId) || w.ingredientId });
+  }
+  const tplIds = new Set(S.templates.map((tp) => tp.id));
+  for (const tp of incoming.templates || []) {
+    if (tplIds.has(tp.id)) continue;
+    tplIds.add(tp.id);
+    S.templates.push(structuredClone(tp));
+  }
+  if (!S.lastWeek.length && (incoming.lastWeek || []).length) S.lastWeek = structuredClone(incoming.lastWeek);
+  return S;
+}
+
+/* ---------- CSV export ---------- */
+
+const csvCell = (v) => {
+  const s = v == null ? '' : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const csvLine = (cells) => cells.map(csvCell).join(',');
+
+/**
+ * Shopping list as CSV text (CRLF lines). `opts.headers` are the column names and
+ * `opts.label` turns a stored key (type, source) into its display text. The caller adds the BOM.
+ */
+function shoppingCsv(rows, { headers = ['Category', 'Item', 'Amount', 'Unit', 'Packages', 'Sources'], label = (k) => k } = {}) {
+  const lines = [csvLine(headers), ...rows.map((r) => csvLine([
+    label(r.x.type), r.x.item, fmt(r.needed), r.x.unit,
+    r.pack.configured ? packText(r.pack) : '', r.sources.map(label).join(' + '),
+  ]))];
+  return lines.join('\r\n') + '\r\n';
+}
+
+/** Pantry as CSV text (CRLF lines), sorted like the Pantry screen. Options as in shoppingCsv. */
+function pantryCsv(S, { headers = ['Category', 'Ingredient', 'Stock', 'Unit', 'Packages', 'Best by', 'Keep at least'], label = (k) => k } = {}) {
+  const rows = [...S.ingredients].sort((a, b) => a.type.localeCompare(b.type) || a.item.localeCompare(b.item));
+  const lines = [csvLine(headers), ...rows.map((x) => csvLine([
+    label(x.type), x.item, fmt(x.stock), x.unit,
+    x.pkgs.map((p) => [p.label, p.qty ? `${fmt(p.qty)}${p.unit ? ` ${p.unit}` : ''}` : ''].filter(Boolean).join(' ')).join('; '),
+    x.bestBy || '', x.min ? fmt(x.min) : '',
+  ]))];
+  return lines.join('\r\n') + '\r\n';
+}
+
+/* ---------- S4: gestures, search, undo, save status ---------- */
+
+/**
+ * Direction of a swipe: 'right' or 'left' when the move is at least `threshold` px and mostly
+ * sideways. A move that is mostly vertical is scrolling, so it returns null.
+ */
+function swipeAction(dx, dy, threshold = 60) {
+  const x = Number(dx), y = Number(dy);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const limit = Math.max(0, Number.isFinite(Number(threshold)) ? Number(threshold) : 60);
+  if (Math.abs(y) >= Math.abs(x)) return null;
+  if (x > 0 && x >= limit) return 'right';
+  if (x < 0 && x <= -limit) return 'left';
+  return null;
+}
+
+/** Lower-case text with accents and combining marks removed, so "jamon" matches "Jamón". */
+const foldText = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+const listOf = (v) => (Array.isArray(v) ? v : []);
+
+/**
+ * One search over meals, saved recipes, ingredients and pantry stock. Every word of the query must
+ * appear (accent-insensitive). Within a group, names that start with the query come first, then
+ * words that start with the first term, then the rest. `words` are the automatic-name words
+ * (autoWords() in i18n.js), so a meal found by its generated name shows that name.
+ */
+function searchAll(S, query, lang = 'en', words = null) {
+  const empty = { meals: [], saved: [], ingredients: [], pantry: [] };
+  const q = foldText(query).replace(/\s+/g, ' ');
+  if (!q) return empty;
+  const terms = q.split(' ');
+  const collator = new Intl.Collator(lang === 'es' ? 'es' : 'en', { sensitivity: 'base' });
+  const rank = (items, textOf, labelOf) => items
+    .map((x) => {
+      const hay = foldText(textOf(x));
+      if (!terms.every((term) => hay.includes(term))) return null;
+      const label = labelOf(x), l = foldText(label);
+      const score = l.startsWith(q) ? 0 : l.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(terms[0])) ? 1 : 2;
+      return { id: x.id, label, score };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.score - b.score || collator.compare(a.label, b.label));
+
+  const mealLabel = (m) => (m.custom && m.name ? m.name : words ? autoName(m, words) : [m.protein, m.carb, m.style].filter(Boolean).join(' · '));
+  const mealText = (m) => [mealLabel(m), m.protein, m.carb, m.style, ...listOf(m.dressings), ...listOf(m.cold), ...listOf(m.hot)].filter(Boolean).join(' ');
+  const recipeLabel = (m) => m.name || mealLabel(m);
+  const ingText = (x) => [x.item, x.parent].filter(Boolean).join(' ');
+  return {
+    meals: rank(listOf(S.plan), mealText, mealLabel),
+    saved: rank(listOf(S.saved), (m) => `${recipeLabel(m)} ${mealText(m)}`, recipeLabel),
+    ingredients: rank(listOf(S.ingredients), ingText, (x) => x.item),
+    pantry: rank(listOf(S.ingredients).filter((x) => (x.stock || 0) > 0), ingText, (x) => x.item),
+  };
+}
+
+/** Recent searches, newest first: the query goes to the front, a repeat moves up, and the list keeps `max` entries. */
+function pushRecent(list, query, max = 5) {
+  const clean = listOf(list).filter((x) => typeof x === 'string' && x.trim());
+  const q = String(query ?? '').trim();
+  const rest = clean.filter((x) => foldText(x) !== foldText(q));
+  return (q ? [q, ...rest] : rest).slice(0, max);
+}
+
+/** The data an Undo brings back. Settings, the schedule matrix and the backup date are never part of it. */
+const SNAPSHOT_KEYS = ['saved', 'plan', 'ingredients', 'essentials', 'checks', 'extras', 'waste'];
+
+/** A deep copy of the undoable data, taken before a change. */
+function snapshotState(S) {
+  return Object.fromEntries(SNAPSHOT_KEYS.map((k) => [k, structuredClone(S[k])]));
+}
+
+/** Puts the snapshot back. Only the snapshot's keys change; everything else in S is left as it is. */
+function restoreSnapshot(S, snap) {
+  for (const k of SNAPSHOT_KEYS) if (k in snap) S[k] = structuredClone(snap[k]);
+  return S;
+}
+
+/**
+ * Status line for the Planner and the menu. Returns the message key and the backup date (ISO).
+ * `saveOk` false means the last save failed: the data is not on this device.
+ */
+function saveStatus(lastBackupISO, saveOk = true) {
+  if (!saveOk) return { key: 'status.notSaved', at: '' };
+  if (!lastBackupISO || Number.isNaN(Date.parse(lastBackupISO))) return { key: 'status.noBackup', at: '' };
+  return { key: 'status.backup', at: lastBackupISO };
+}
+
+// ---- js/i18n.js
+/*
+ * All user-facing text lives here. English is the fallback for any missing Spanish key.
+ * Plural forms use key.one / key.other with {n}. Lists use "|" separators.
+ */
+
+const en = {
+  'common.cancel': 'Cancel', 'common.confirm': 'Confirm', 'common.close': 'Close', 'common.back': 'Back',
+  'common.edit': 'Edit', 'common.none': 'None',
+  'picker.search': 'Search…', 'picker.done': 'Done', 'picker.new': '+ New', 'picker.none': 'Nothing found', 'picker.choose': 'Choose…',
+
+  'app.name': 'Meal Prep Planner', 'app.tagline': 'Offline · saved on this device',
+  'menu.open': 'Open menu', 'menu.close': 'Close menu', 'lang.change': 'Change language',
+  'menu.theme': 'Theme', 'menu.language': 'Language: English', 'menu.dataTitle': 'Data and backups',
+  'menu.restore': 'Restore data from backup', 'menu.download': 'Download data backup',
+  'menu.downloadUnreadable': 'Download unreadable data', 'menu.install': 'Install app',
+  'menu.help': 'Help & documentation', 'menu.clearWeek': 'Clear this week’s meal plan…',
+  'menu.wipeData': 'Delete all ingredients and pantry data…',
+
+  'title.week': 'Weekly Planner', 'title.plan': 'Meals for This Week', 'title.pantry': 'Pantry',
+  'title.shop': 'Shopping', 'title.ings': 'Ingredients', 'title.help': 'Help',
+  'nav.planner': 'Planner', 'nav.meals': 'Meals', 'nav.pantry': 'Pantry', 'nav.shopping': 'Shopping',
+  days: 'Mon|Tue|Wed|Thu|Fri|Sat|Sun', slots: 'Lunch|Dinner|Snack',
+
+  'week.title': 'Weekly schedule', 'week.restore': 'Restore default schedule',
+  'week.help': 'Turn off meals for events or dining out. Active slots set the weekly target.',
+  'week.active.one': '{n} active meal portion', 'week.active.other': '{n} active meal portions',
+  'week.planned': 'Assigned to meals: {n} · open meals: {meals}',
+  'week.distribute': 'Distribute portions', 'week.distributed': 'Active portions distributed across open meals',
+  'week.restored': 'Default weekly schedule restored',
+
+  'meals.title': 'Meals for this week', 'meals.add': '+ Meal', 'meals.fallback': 'Meal {n}',
+  'meals.servings.one': '{n} serving', 'meals.servings.other': '{n} servings',
+  'meals.cooked': '✓ Cooked', 'meals.notCounted': 'not counted',
+  'meals.protein': 'Protein', 'meals.carb': 'Carb', 'meals.style': 'Style',
+  'meals.noneOfType': 'No {type} ingredients yet', 'meals.nothingToChoose': 'Nothing to choose yet',
+  'meals.name': 'Meal name', 'meals.servingsLabel': 'Servings', 'meals.decrease': 'Decrease servings',
+  'meals.increase': 'Increase servings', 'meals.portions': 'portions',
+  'meals.dressings': 'Dressings', 'meals.cold': 'Cold vegetables', 'meals.hot': 'Hot vegetables',
+  'meals.updateRecipe': 'Update saved recipe', 'meals.saveRecipe': 'Save as recipe', 'meals.more': 'More actions',
+  'meals.autoName': 'Use automatic name', 'meals.duplicate': 'Duplicate meal',
+  'meals.saveAsNew': 'Save as new recipe', 'meals.markNotCooked': 'Mark as not cooked',
+  'meals.remove': 'Remove from this week', 'meals.empty': 'No meals yet.', 'meals.addFirst': '+ Add your first meal',
+  'meals.recipeSaved': 'Recipe saved', 'meals.recipeUpdated': 'Recipe updated', 'meals.duplicated': 'Meal duplicated',
+  'meals.uncookTitle': 'Mark this meal as not cooked?',
+  'meals.uncookText': 'It will count toward shopping again. Stock used by this meal will be put back.',
+  'meals.uncookLegacy': 'This meal was cooked before stock use was recorded, so its stock cannot be put back.',
+  'meals.removeTitle': 'Remove this meal from the weekly plan?',
+  'meals.removeText': 'The saved recipe and ingredient information will remain available.',
+  'meals.removed': 'Meal removed from this week', 'meals.removeAction': 'Remove from week',
+
+  'add.title': 'Add meal', 'add.saved': '★ Choose a saved recipe',
+  'add.savedHelp': 'Add a favorite, recent, or matching recipe to this week',
+  'add.scratch': '＋ Start from scratch', 'add.scratchHelp': 'Build a new meal for this week',
+
+  'saved.title': 'Saved recipes', 'saved.search': 'Search recipes or ingredients',
+  'saved.f.All': 'All', 'saved.f.Favorites': 'Favorites', 'saved.f.Recent': 'Recent',
+  'saved.f.Protein': 'Protein', 'saved.f.Carb': 'Carb', 'saved.f.Style': 'Style', 'saved.f.Ingredient': 'Ingredient',
+  'saved.favorite': 'Favorite', 'saved.use': 'Add to this week', 'saved.delete': 'Delete saved recipe',
+  'saved.selected': '{n}/{total} selected', 'saved.empty': 'No saved recipes match.',
+  'saved.added': 'Recipe added to this week', 'saved.deleteTitle': 'Delete this saved recipe?',
+  'saved.deleteText': 'Meals already added to this week will remain.', 'saved.deleteAction': 'Delete saved recipe',
+  'saved.deleted': 'Saved recipe deleted',
+
+  'pantry.title': 'Pantry', 'pantry.manage': 'Ingredients', 'pantry.cook': 'Cook meals and update pantry',
+  'pantry.search': 'Search pantry', 'pantry.package': 'package', 'pantry.noPackage': 'no package configured',
+  'pantry.less': 'Remove {name} from pantry', 'pantry.more': 'Add {name} to pantry',
+  'pantry.quantity': '{name} pantry quantity', 'pantry.noMatch': 'No pantry ingredients match this search.',
+  'pantry.empty': 'No ingredients yet. Tap Ingredients to add some.',
+  'cook.none': 'No uncooked meals this week', 'cook.title': 'Subtract used ingredients from pantry?',
+  'cook.text.one': 'This reduces pantry stock for {n} meal and marks it as cooked.',
+  'cook.text.other': 'This reduces pantry stock for {n} meals and marks them as cooked.',
+  'cook.action': 'Cook meals and update pantry', 'cook.done': 'Pantry updated for cooked meals',
+
+  'shop.title': 'Shopping list', 'sort.label': 'Sort:', 'sort.category': 'Category', 'sort.name': 'Name',
+  'sort.needed': 'Still needed', 'sort.type': 'Type',
+  'shop.defaults': 'Weekly defaults', 'shop.defaultsHelp': 'Recurring ingredients that join the main shopping list.',
+  'shop.addDefault': '+ Weekly default', 'shop.receive': 'Add checked purchases to pantry',
+  'shop.copy': 'Copy shopping list', 'shop.uncheck': 'Uncheck all',
+  'shop.empty': 'Nothing is currently needed.', 'shop.inCart': 'In cart',
+  'shop.left': '{qty} {unit} left over', 'shop.noPackage': 'No package configured',
+  'shop.src.meals': 'Meals', 'shop.src.essential': 'Weekly default',
+  'shop.copyNothing': 'Nothing to copy', 'shop.copied': 'Shopping list copied',
+  'shop.copyManual': 'Copy this shopping list', 'shop.copyUnavailable': 'Clipboard access was unavailable',
+  'shop.checkFirst': 'Check purchased items first', 'shop.received': 'Checked purchases added to pantry',
+
+  'essential.title': 'Add weekly default', 'essential.nameLabel': 'Item name', 'essential.placeholder': 'Example: Milk',
+  'essential.save': 'Add to shopping list', 'essential.empty': 'No weekly defaults yet.',
+  'essential.qtyFor': 'Quantity for {name}', 'essential.remove': 'Remove {name}',
+  'essential.removeTitle': 'Remove this weekly default?',
+  'essential.removeText': '{name} will no longer be added to the shopping list.',
+  'essential.removeAction': 'Remove default', 'essential.removed': 'Weekly default removed',
+  'essential.errEmpty': 'Enter an item name', 'essential.exists': 'Already a weekly default. It is switched on.',
+  'essential.added': 'Weekly default added to the shopping list',
+
+  'ings.title': 'Ingredients', 'ings.add': '+ Ingredient', 'ings.search': 'Search ingredients',
+  'ings.allTypes': 'All types', 'ings.perServing': '/ serving', 'ings.noMatch': 'No ingredients found.',
+  'ings.empty': 'No ingredients yet. Tap + Ingredient to add one.',
+  'ing.new': 'New ingredient', 'ing.edit': 'Edit ingredient', 'ing.name': 'Name', 'ing.type': 'Ingredient type',
+  'ing.amount': 'Amount needed per serving', 'ing.unit': 'Unit', 'ing.customUnit': 'Custom unit', 'ing.unitWeight': 'Weight', 'ing.unitVolume': 'Volume', 'ing.unitCount': 'Count', 'ing.unitOther': 'Other', 'ing.unitCustom': 'Custom…',
+  'ing.parent': 'Parent dressing or style', 'ing.packages': 'Purchase package sizes', 'ing.addPackage': '+ Package size',
+  'ing.packageLabel': 'Package name', 'ing.packageQty': 'Quantity', 'ing.removePackage': 'Remove package',
+  'ing.notes': 'Notes', 'ing.save': 'Save ingredient', 'ing.delete': 'Delete…', 'ing.deleteAria': 'Delete {name}',
+  'ing.errEmpty': 'Enter an ingredient name', 'ing.errDuplicate': 'An ingredient named “{name}” already exists',
+  'ing.errMissing': 'That ingredient no longer exists', 'ing.saved': 'Ingredient saved',
+  'ing.deleteTitle': 'Delete this ingredient?',
+  'ing.deleteText.one': '{name} will be removed. 1 planned or saved meal uses it.',
+  'ing.deleteText.other': '{name} will be removed. {n} planned or saved meals use it.',
+  'ing.deleteAction': 'Delete ingredient', 'ing.deleted': 'Ingredient deleted',
+  'picker.create': 'Create “{name}”', 'meals.addType': '+ Add {type}',
+  'ing.speak': '🎤 Speak', 'ing.scan': 'Scan barcode', 'ing.moreOptions': 'More options',
+  'ing.scanKnownHere': 'This barcode is already on this ingredient', 'ing.scanAdded': 'Barcode added to a new package',
+  'ing.voiceError': 'Voice input did not work. Try again or type it.', 'ing.listening': 'Listening… say the item',
+  'ing.voiceFilled': 'Check the details, then save', 'scan.cancel': 'Cancel', 'scan.hint': 'Point the camera at a barcode',
+  'welcome.title': 'Welcome to MealPrep', 'welcome.text': 'Start with a sample pantry, restore a backup, or add your own ingredients.',
+  'welcome.sample': 'Load sample pantry', 'welcome.restore': 'Restore data from backup', 'welcome.add': 'Add my own',
+  'welcome.loaded': '{n} sample ingredients added', 'welcome.already': 'The sample ingredients are already in your pantry',
+  'ing.packageSize': 'Size', 'ing.packageUnit': 'Unit', 'ing.preferred': 'Preferred',
+  'ing.pkgNames': 'Bag|Box|Tray|Bottle|Can|Jar|Pack|Carton|Dozen', 'ing.convLabel': '1 {unit} is about',
+  'ing.cantConvert': 'Can’t convert {from} to {to}. Add the conversion above.', 'ing.bestBy': 'Best by',
+  'ing.convertTitle': 'Convert existing amounts?',
+  'ing.convertText': 'The unit changes from {from} to {to}. Convert stock and amounts, or keep the numbers as they are?',
+  'ing.convert': 'Convert', 'ing.keepNumbers': 'Keep numbers',
+  'pantry.useBy': 'use by {date}', 'pantry.expired': 'expired', 'pantry.soon': 'soon',
+  'shop.cantConvert': 'Package sizes can’t be converted – edit ingredient',
+  'extra.title': 'Not on the list', 'extra.name': 'Item', 'extra.qty': 'Amount', 'extra.unit': 'Unit',
+  'extra.add': '+ Add an item not on the list', 'extra.remove': 'Remove {name}',
+  'extra.errEmpty': 'Enter an item name', 'extra.added': 'Item added to shopping list',
+
+  'cook.undo': 'Undo', 'cook.undone': 'Cooking undone. Pantry stock restored.',
+  'pantry.low': 'Low', 'pantry.lowNote': 'Below {min} {unit}', 'pantry.filterAll': 'All', 'pantry.filterLow': 'Low stock',
+  'ing.minLabel': 'Keep at least', 'shop.src.restock': 'Restock',
+  'newWeek.menu': 'Start a new week…', 'newWeek.title': 'Start a new week?',
+  'newWeek.text': 'Cooked meals removed: {cooked}. Shopping ticks cleared: {ticks}. Items not on the list removed: {extras}. Meals not yet cooked and the weekly schedule stay.',
+  'newWeek.action': 'Start new week', 'newWeek.done': 'New week started',
+  'newWeek.ready': 'Every planned meal is cooked. Start a new week?', 'newWeek.start': 'Start a new week',
+
+  'backup.last.never': 'Last backup: never', 'backup.last.today': 'Last backup: today', 'backup.last.yesterday': 'Last backup: yesterday', 'backup.last.days': 'Last backup: {n} days ago',
+  'backup.reminder': 'No backup for {n} days. Download one from the menu.', 'backup.reminderNever': 'You have never downloaded a backup. Download one from the menu.',
+  'backup.dismiss': 'Dismiss reminder', 'backup.share': 'Share data backup', 'backup.shareFailed': 'Sharing is not available here. Use Download instead.',
+  'backup.received': 'Backup received. Review it before restoring.',
+  'backup.modeLabel': 'How to restore', 'backup.modeReplace': 'Replace my data (default)', 'backup.modeMerge': 'Merge with my data',
+  'backup.sumTitle': 'What will change', 'backup.sumLine': '{label}: {added} added, {changed} changed, {removed} removed',
+  'backup.sumPantry': 'Pantry stock: {changed} items change', 'backup.sum.saved': 'Saved recipes', 'backup.sum.plan': 'Meals in weekly plan',
+  'backup.sum.ingredients': 'Ingredients', 'backup.sum.essentials': 'Weekly defaults',
+  'backup.keepsWeek': 'Merge keeps this week’s plan and shopping ticks.', 'backup.replaceWeek': 'Replace also takes this week’s plan and shopping ticks from the backup.',
+  'backup.merged': 'Backup merged into your data', 'backup.csvDone': 'CSV file downloaded',
+  'menu.shareBackup': 'Share data backup', 'menu.csvShop': 'Export shopping list (CSV)', 'menu.csvPantry': 'Export pantry (CSV)',
+  'menu.printShop': 'Print shopping list', 'menu.lastBackup': 'Last backup',
+  'pwa.updated': 'A new version is ready', 'pwa.reload': 'Reload',
+  'storage.persisted': 'Storage is protected from automatic clearing', 'storage.notPersisted': 'The browser may clear this data when space runs low. Download backups.',
+  'shop.share': 'Share list', 'shop.shareTitle': 'Shopping list', 'wake.keep': 'Keep screen on',
+  'csv.category': 'Category', 'csv.item': 'Item', 'csv.amount': 'Amount', 'csv.unit': 'Unit', 'csv.packages': 'Packages',
+  'csv.sources': 'Sources', 'csv.stock': 'Stock', 'csv.bestBy': 'Best by', 'csv.keepAtLeast': 'Keep at least', 'csv.ingredient': 'Ingredient',
+
+  'auto.meal': 'Meal', 'auto.riceBowl': 'Rice Bowl', 'auto.bowl': 'Bowl', 'auto.wraps': 'Wraps',
+  'auto.riceRe': 'rice', 'auto.quinoaRe': 'quinoa|couscous', 'auto.tortillaRe': 'tortilla',
+  'auto.shortFrom': 'Chicken breast|Lean ground turkey|Salmon fillet|Extra-firm tofu',
+  'auto.shortTo': 'Chicken|Turkey|Salmon|Tofu',
+
+  'clear.title': 'Clear all meals from this week?',
+  'clear.text': 'Saved recipes, ingredients, pantry stock, and weekly settings will remain.',
+  'clear.action': 'Clear weekly plan', 'clear.done': 'Weekly meal plan cleared',
+  'wipe.title': 'Delete all ingredients and pantry stock?',
+  'wipe.text': 'This removes ingredient definitions, package sizes, pantry quantities, and weekly defaults. Download a backup first if needed.',
+  'wipe.action': 'Delete ingredient and pantry data', 'wipe.done': 'Ingredient and pantry data deleted',
+
+  'theme.title': 'Theme', 'theme.intro': 'Choose a preset or create a custom color scheme.',
+  'theme.presets': 'Preset themes', 'theme.custom': 'Custom theme', 'theme.main': 'Main color',
+  'theme.accent': 'Accent color', 'theme.light': 'Use as light theme', 'theme.dark': 'Use as dark theme',
+  'theme.preview': 'Preview', 'theme.readable': 'Readable text', 'theme.example': 'Example button',
+  'theme.accessibility': 'Accessibility details', 'theme.selected': '{name} theme selected',
+  'theme.customApplied': 'Custom theme applied', 'theme.contrast': 'Contrast check',
+  'theme.primary': 'Primary: {ratio}:1', 'theme.secondary': 'Secondary: {ratio}:1',
+  'theme.auto': 'Text colors are selected automatically.',
+  'theme.name.sunset': 'Sunset', 'theme.name.espresso': 'Espresso', 'theme.name.sage': 'Sage',
+  'theme.name.ocean': 'Ocean', 'theme.name.berry': 'Berry', 'theme.name.slate': 'Slate',
+
+  'backup.title': 'Restore this backup?', 'backup.intro': 'Review the backup before replacing data on this device.',
+  'backup.restoreBtn': 'Restore this backup', 'backup.date': 'Backup date', 'backup.unknownDate': 'Date not available',
+  'backup.ingredients': 'Ingredients', 'backup.recipes': 'Saved recipes', 'backup.meals': 'Meals in weekly plan',
+  'backup.essentials': 'Weekly defaults',
+  'backup.older': 'Older MealPrep backup detected. It will be upgraded during restoration.',
+  'backup.invalid': 'This file is not a valid MealPrep backup. Your current data was not changed.',
+  'backup.restored': 'MealPrep data restored successfully',
+  'backup.restoreFailed': 'The backup could not be restored. Your current data was preserved.',
+  'backup.downloaded': 'Data backup downloaded',
+  'data.unreadable': 'Saved data could not be read. A copy was kept. Open the menu to download it.',
+  'data.saveFailed': 'Could not save to this device. Download a backup now.',
+
+  'help.title': 'Help', 'help.quickTitle': 'Quick start',
+  'help.quick1': 'In Pantry, tap Ingredients and add what you buy and cook with. A package can have its own unit (a 500 g tray). For a count unit such as breast, add how many grams one is, so packages convert.',
+  'help.quick2': 'In Planner, switch off meals you will skip. Active slots set the weekly portion target.',
+  'help.quick3': 'In Meals, add meals and choose ingredients and servings.',
+  'help.quick4': 'In Shopping, review what is missing. Tick items as you buy them, then add them to the pantry.',
+  'help.quick5': 'After cooking, tap Cook meals and update pantry.',
+  'help.gesturesTitle': 'Swipes, + and search',
+  'help.gesturesText': 'Swipe a row to act on it, or long-press it for its menu. Every swipe has a button too. The + button adds a meal, an ingredient or a shopping item. Search finds meals, recipes, ingredients and pantry items in one list. Undo appears after most removals.',
+  'help.installTitle': 'Install on Android',
+  'help.installText': 'Host this folder over HTTPS, open it in Chrome or Edge, then choose Install app. After the first successful load, the app works offline.',
+  'help.dataTitle': 'Data and backups',
+  'help.dataText': 'Data is stored locally in this browser. Download data backups regularly. Clearing browser storage can remove local data.',
+  'help.colorsTitle': 'Colors',
+  'help.colorsText': 'Choose a built-in theme or select custom primary and secondary colors. The app derives readable surfaces, text, borders, and action colors.',
+  'help.fullHelp': 'Open the complete help file', 'help.techDocs': 'Open technical documentation',
+
+  'type.Protein': 'Protein', 'type.Carb': 'Carb', 'type.Hot Veggie': 'Hot Veggie', 'type.Cold Veggie': 'Cold Veggie',
+  'type.Hot and Cold Veggie': 'Hot and Cold Veggie', 'type.Style': 'Style', 'type.Dressing': 'Dressing',
+  'type.Dressing Ingredient': 'Dressing Ingredient', 'type.Weekly Essential': 'Weekly Essential',
+
+  /* S4: undo, gestures, quick add, search, empty states, status line */
+  'undo.action': 'Undo', 'undo.done': 'Change undone',
+  'swipe.checked': 'Checked off', 'swipe.unchecked': 'Unchecked',
+  'action.checkOff': 'Check off', 'action.uncheck': 'Uncheck',
+  'extra.removed': 'Item removed', 'cook.mealDone': 'Meal cooked and pantry updated',
+  'meals.cookOne': 'Cook this meal', 'meals.build': 'Build a meal from ingredients',
+  'week.noMeals': 'No meals planned for this week yet.', 'pantry.emptyText': 'Your pantry is empty.',
+  'pantry.addTrack': 'Add ingredients to track stock', 'shop.plan': 'Plan a meal to see what to buy',
+  'ings.addFirst': 'Add your first ingredient',
+  'quick.title': 'Add', 'quick.meal': 'Meal', 'quick.mealHelp': 'Choose a saved recipe or start from scratch',
+  'quick.ingredient': 'Ingredient', 'quick.ingredientHelp': 'Name, type and amount; more options later',
+  'quick.shop': 'Shopping item', 'quick.shopHelp': 'Something not on the list', 'fab.add': 'Add',
+  'search.open': 'Search', 'search.title': 'Search', 'search.placeholder': 'Meals, recipes, ingredients…',
+  'search.hint': 'Type a meal, recipe, ingredient or pantry item.', 'search.recent': 'Recent searches',
+  'search.none': 'No matches', 'search.meals': 'Meals', 'search.saved': 'Saved recipes',
+  'search.ings': 'Ingredients', 'search.pantry': 'Pantry',
+  'hint.plan': 'Swipe a meal right to cook it, left to remove it. The ⋯ menu does the same.',
+  'hint.pantry': 'Swipe a row to add or remove one package. The + and − buttons do the same.',
+  'hint.shop': 'Swipe right to check off, left to uncheck. Tapping the box does the same.',
+  'hint.ok': 'Got it',
+  'status.notSaved': 'Not saved', 'status.noBackup': 'Saved on this device · no backup yet',
+  'status.backup': 'Saved on this device · last backup {date}',
+  'busy.working': 'Working…',
+
+  /* S5: use soon, waste, variety, planning tools, templates, cooking history */
+  'soon.title': 'Use soon', 'soon.today': 'today', 'soon.expired': 'expired',
+  'soon.days.one': '{n} day', 'soon.days.other': '{n} days',
+  'pantry.sort': 'Sort', 'pantry.sortCategory': 'By category', 'pantry.sortBestBy': 'Best by',
+  'pantry.discard': 'Discard', 'pantry.discardFor': 'Discard {name}',
+  'discard.title': 'Discard {name}', 'discard.amount': 'Amount to discard ({unit})', 'discard.reason': 'Reason',
+  'discard.reason.expired': 'Expired', 'discard.reason.spoiled': 'Spoiled', 'discard.reason.left-over': 'Left over',
+  'discard.reason.other': 'Other', 'discard.action': 'Discard', 'discard.more': 'Discard…',
+  'discard.done': 'Waste recorded', 'discard.none': 'Nothing to discard: stock is already 0',
+  'waste.title': 'Waste this month', 'waste.total.one': '{n} discard this month', 'waste.total.other': '{n} discards this month',
+  'waste.none': 'Nothing discarded this month.', 'waste.row': '{name}: {qty} {unit}',
+  'waste.count.one': '{n} time', 'waste.count.other': '{n} times',
+  'saved.expiring': 'Use what’s expiring', 'saved.expiringUses': 'uses {items}', 'saved.mostCooked': 'Most cooked',
+  'variety.chip': '{name} appears {n} times this week', 'variety.title': 'Variety limit',
+  'variety.menu': 'Variety limit: {n} a week',
+  'tpl.count.one': '{n} meal', 'tpl.count.other': '{n} meals', 'tpl.schedule': 'Schedule updated',
+  'tpl.noMeals': 'Plan some meals first, then save the week.', 'tpl.needName': 'Give the template a name first.',
+  'planTools.surprise': 'Surprise me', 'planTools.copyLast': 'Copy last week', 'planTools.templates': 'Templates',
+  'add.added.one': 'Added {n} meal to the week', 'add.added.other': 'Added {n} meals to the week',
+  'surprise.none': 'No room left in the week, or no saved recipes yet.',
+  'copy.none': 'Nothing to copy: no last week is saved, or the week has no room.',
+  'tpl.title': 'Templates', 'tpl.saveThis': 'Save this week as a template', 'tpl.namePlaceholder': 'Template name',
+  'tpl.save': 'Save template', 'tpl.apply': 'Apply', 'tpl.delete': 'Delete', 'tpl.deleteAria': 'Delete template {name}',
+  'tpl.nameAria': 'Template name', 'tpl.empty': 'No templates yet.', 'tpl.saved': 'Template saved',
+  'tpl.deleted': 'Template deleted', 'tpl.deleteTitle': 'Delete this template?',
+  'tpl.deleteText': 'Saved recipes and this week are not changed.', 'tpl.deleteAction': 'Delete template',
+  'tpl.none': 'Nothing to apply: the week has no room, or the template is empty.',
+  'cook.never': 'Never cooked', 'cook.lastToday': 'Last cooked today',
+  'cook.daysAgo.one': 'Last cooked {n} day ago', 'cook.daysAgo.other': 'Last cooked {n} days ago',
+  'cook.weeksAgo.one': 'Last cooked {n} week ago', 'cook.weeksAgo.other': 'Last cooked {n} weeks ago',
+  'cook.times.one': 'cooked {n} time', 'cook.times.other': 'cooked {n} times',
+};
+
+const es = {
+  'common.cancel': 'Cancelar', 'common.confirm': 'Confirmar', 'common.close': 'Cerrar', 'common.back': 'Volver',
+  'common.edit': 'Editar', 'common.none': 'Ninguno',
+  'picker.search': 'Buscar…', 'picker.done': 'Listo', 'picker.new': '+ Nuevo', 'picker.none': 'No se encontró nada', 'picker.choose': 'Elegir…',
+
+  'app.name': 'Planificador de comidas', 'app.tagline': 'Sin conexión · guardado en este dispositivo',
+  'menu.open': 'Abrir menú', 'menu.close': 'Cerrar menú', 'lang.change': 'Cambiar idioma',
+  'menu.theme': 'Tema', 'menu.language': 'Idioma: Español', 'menu.dataTitle': 'Datos y copias de seguridad',
+  'menu.restore': 'Restaurar datos desde una copia', 'menu.download': 'Descargar copia de seguridad',
+  'menu.downloadUnreadable': 'Descargar datos ilegibles', 'menu.install': 'Instalar app',
+  'menu.help': 'Ayuda y documentación', 'menu.clearWeek': 'Borrar el plan de comidas de esta semana…',
+  'menu.wipeData': 'Eliminar ingredientes y datos de despensa…',
+
+  'title.week': 'Plan semanal', 'title.plan': 'Comidas de esta semana', 'title.pantry': 'Despensa',
+  'title.shop': 'Compras', 'title.ings': 'Ingredientes', 'title.help': 'Ayuda',
+  'nav.planner': 'Plan', 'nav.meals': 'Comidas', 'nav.pantry': 'Despensa', 'nav.shopping': 'Compras',
+  days: 'Lun|Mar|Mié|Jue|Vie|Sáb|Dom', slots: 'Almuerzo|Cena|Snack',
+
+  'week.title': 'Horario semanal', 'week.restore': 'Restaurar horario predeterminado',
+  'week.help': 'Desactiva las comidas para eventos o cuando comas fuera. Los horarios activos definen la meta semanal.',
+  'week.active.one': '{n} porción activa', 'week.active.other': '{n} porciones activas',
+  'week.planned': 'Asignadas a comidas: {n} · comidas abiertas: {meals}',
+  'week.distribute': 'Distribuir porciones', 'week.distributed': 'Porciones activas distribuidas entre las comidas abiertas',
+  'week.restored': 'Horario predeterminado restaurado',
+
+  'meals.title': 'Comidas de esta semana', 'meals.add': '+ Comida', 'meals.fallback': 'Comida {n}',
+  'meals.servings.one': '{n} porción', 'meals.servings.other': '{n} porciones',
+  'meals.cooked': '✓ Cocinada', 'meals.notCounted': 'no se cuenta',
+  'meals.protein': 'Proteína', 'meals.carb': 'Carbohidrato', 'meals.style': 'Estilo',
+  'meals.noneOfType': 'Aún no hay ingredientes de tipo {type}', 'meals.nothingToChoose': 'Aún no hay nada para elegir',
+  'meals.name': 'Nombre de la comida', 'meals.servingsLabel': 'Porciones', 'meals.decrease': 'Reducir porciones',
+  'meals.increase': 'Aumentar porciones', 'meals.portions': 'porciones',
+  'meals.dressings': 'Aderezos', 'meals.cold': 'Vegetales fríos', 'meals.hot': 'Vegetales calientes',
+  'meals.updateRecipe': 'Actualizar receta guardada', 'meals.saveRecipe': 'Guardar como receta', 'meals.more': 'Más acciones',
+  'meals.autoName': 'Usar nombre automático', 'meals.duplicate': 'Duplicar comida',
+  'meals.saveAsNew': 'Guardar como receta nueva', 'meals.markNotCooked': 'Marcar como no cocinada',
+  'meals.remove': 'Quitar de esta semana', 'meals.empty': 'Aún no hay comidas.', 'meals.addFirst': '+ Agrega tu primera comida',
+  'meals.recipeSaved': 'Receta guardada', 'meals.recipeUpdated': 'Receta actualizada', 'meals.duplicated': 'Comida duplicada',
+  'meals.uncookTitle': '¿Marcar esta comida como no cocinada?',
+  'meals.uncookText': 'Volverá a contar para las compras. Se devolverán a la despensa los ingredientes que usó esta comida.',
+  'meals.uncookLegacy': 'Esta comida se cocinó antes de registrar el consumo, así que no se puede devolver su stock.',
+  'meals.removeTitle': '¿Quitar esta comida del plan semanal?',
+  'meals.removeText': 'La receta guardada y la información de ingredientes seguirán disponibles.',
+  'meals.removed': 'Comida quitada de esta semana', 'meals.removeAction': 'Quitar de la semana',
+
+  'add.title': 'Agregar comida', 'add.saved': '★ Elegir una receta guardada',
+  'add.savedHelp': 'Agrega a esta semana una receta favorita, reciente o similar',
+  'add.scratch': '＋ Empezar desde cero', 'add.scratchHelp': 'Crea una comida nueva para esta semana',
+
+  'saved.title': 'Recetas guardadas', 'saved.search': 'Buscar recetas o ingredientes',
+  'saved.f.All': 'Todas', 'saved.f.Favorites': 'Favoritas', 'saved.f.Recent': 'Recientes',
+  'saved.f.Protein': 'Proteína', 'saved.f.Carb': 'Carbohidrato', 'saved.f.Style': 'Estilo', 'saved.f.Ingredient': 'Ingrediente',
+  'saved.favorite': 'Favorita', 'saved.use': 'Agregar a esta semana', 'saved.delete': 'Eliminar receta guardada',
+  'saved.selected': '{n}/{total} seleccionados', 'saved.empty': 'No hay recetas guardadas que coincidan.',
+  'saved.added': 'Receta agregada a esta semana', 'saved.deleteTitle': '¿Eliminar esta receta guardada?',
+  'saved.deleteText': 'Las comidas ya agregadas a esta semana se mantendrán.', 'saved.deleteAction': 'Eliminar receta guardada',
+  'saved.deleted': 'Receta guardada eliminada',
+
+  'pantry.title': 'Despensa', 'pantry.manage': 'Ingredientes', 'pantry.cook': 'Cocinar y actualizar despensa',
+  'pantry.search': 'Buscar en la despensa', 'pantry.package': 'paquete', 'pantry.noPackage': 'sin paquete configurado',
+  'pantry.less': 'Quitar {name} de la despensa', 'pantry.more': 'Agregar {name} a la despensa',
+  'pantry.quantity': 'Cantidad de {name} en la despensa', 'pantry.noMatch': 'Ningún ingrediente de la despensa coincide con la búsqueda.',
+  'pantry.empty': 'Aún no hay ingredientes. Toca Ingredientes para agregar.',
+  'cook.none': 'No hay comidas por cocinar esta semana', 'cook.title': '¿Descontar los ingredientes usados de la despensa?',
+  'cook.text.one': 'Se reducirá el inventario de la despensa para {n} comida y se marcará como cocinada.',
+  'cook.text.other': 'Se reducirá el inventario de la despensa para {n} comidas y se marcarán como cocinadas.',
+  'cook.action': 'Cocinar y actualizar despensa', 'cook.done': 'Despensa actualizada con las comidas cocinadas',
+
+  'shop.title': 'Lista de compras', 'sort.label': 'Ordenar:', 'sort.category': 'Categoría', 'sort.name': 'Nombre',
+  'sort.needed': 'Aún necesario', 'sort.type': 'Tipo',
+  'shop.defaults': 'Básicos semanales', 'shop.defaultsHelp': 'Ingredientes recurrentes que se suman a la lista de compras.',
+  'shop.addDefault': '+ Básico semanal', 'shop.receive': 'Agregar compras marcadas a la despensa',
+  'shop.copy': 'Copiar lista de compras', 'shop.uncheck': 'Desmarcar todo',
+  'shop.empty': 'No se necesita nada por ahora.', 'shop.inCart': 'En el carrito',
+  'shop.left': 'sobran {qty} {unit}', 'shop.noPackage': 'Sin paquete configurado',
+  'shop.src.meals': 'Comidas', 'shop.src.essential': 'Básico semanal',
+  'shop.copyNothing': 'No hay nada que copiar', 'shop.copied': 'Lista de compras copiada',
+  'shop.copyManual': 'Copia esta lista de compras', 'shop.copyUnavailable': 'No se pudo acceder al portapapeles',
+  'shop.checkFirst': 'Primero marca los artículos comprados', 'shop.received': 'Compras marcadas agregadas a la despensa',
+
+  'essential.title': 'Agregar básico semanal', 'essential.nameLabel': 'Nombre del artículo', 'essential.placeholder': 'Ejemplo: Leche',
+  'essential.save': 'Agregar a compras', 'essential.empty': 'Aún no hay básicos semanales.',
+  'essential.qtyFor': 'Cantidad de {name}', 'essential.remove': 'Quitar {name}',
+  'essential.removeTitle': '¿Quitar este básico semanal?',
+  'essential.removeText': '{name} ya no se agregará a la lista de compras.',
+  'essential.removeAction': 'Quitar básico', 'essential.removed': 'Básico semanal quitado',
+  'essential.errEmpty': 'Escribe el nombre del artículo', 'essential.exists': 'Ya es un básico semanal. Quedó activado.',
+  'essential.added': 'Básico semanal agregado a la lista de compras',
+
+  'ings.title': 'Ingredientes', 'ings.add': '+ Ingrediente', 'ings.search': 'Buscar ingredientes',
+  'ings.allTypes': 'Todos', 'ings.perServing': '/ porción', 'ings.noMatch': 'No se encontraron ingredientes.',
+  'ings.empty': 'Aún no hay ingredientes. Toca + Ingrediente para agregar uno.',
+  'ing.new': 'Nuevo ingrediente', 'ing.edit': 'Editar ingrediente', 'ing.name': 'Nombre', 'ing.type': 'Tipo de ingrediente',
+  'ing.amount': 'Cantidad necesaria por porción', 'ing.unit': 'Unidad', 'ing.customUnit': 'Unidad personalizada', 'ing.unitWeight': 'Peso', 'ing.unitVolume': 'Volumen', 'ing.unitCount': 'Cantidad', 'ing.unitOther': 'Otras', 'ing.unitCustom': 'Personalizada…',
+  'ing.parent': 'Aderezo o estilo principal', 'ing.packages': 'Tamaños de paquetes de compra', 'ing.addPackage': '+ Tamaño de paquete',
+  'ing.packageLabel': 'Nombre del paquete', 'ing.packageQty': 'Cantidad', 'ing.removePackage': 'Eliminar paquete',
+  'ing.notes': 'Notas', 'ing.save': 'Guardar ingrediente', 'ing.delete': 'Eliminar…', 'ing.deleteAria': 'Eliminar {name}',
+  'ing.errEmpty': 'Escribe el nombre del ingrediente', 'ing.errDuplicate': 'Ya existe un ingrediente llamado “{name}”',
+  'ing.errMissing': 'Ese ingrediente ya no existe', 'ing.saved': 'Ingrediente guardado',
+  'ing.deleteTitle': '¿Eliminar este ingrediente?',
+  'ing.deleteText.one': '{name} se eliminará. 1 comida planificada o guardada lo usa.',
+  'ing.deleteText.other': '{name} se eliminará. {n} comidas planificadas o guardadas lo usan.',
+  'ing.deleteAction': 'Eliminar ingrediente', 'ing.deleted': 'Ingrediente eliminado',
+  'picker.create': 'Crear “{name}”', 'meals.addType': '+ Agregar {type}',
+  'ing.speak': '🎤 Dictar', 'ing.scan': 'Escanear código', 'ing.moreOptions': 'Más opciones',
+  'ing.scanKnownHere': 'Este código ya está en este ingrediente', 'ing.scanAdded': 'Código agregado a un paquete nuevo',
+  'ing.voiceError': 'No funcionó el dictado. Inténtalo de nuevo o escríbelo.', 'ing.listening': 'Escuchando… di el artículo',
+  'ing.voiceFilled': 'Revisa los datos y luego guarda', 'scan.cancel': 'Cancelar', 'scan.hint': 'Apunta la cámara a un código de barras',
+  'welcome.title': 'Bienvenido a MealPrep', 'welcome.text': 'Empieza con una despensa de ejemplo, restaura una copia o agrega tus propios ingredientes.',
+  'welcome.sample': 'Cargar despensa de ejemplo', 'welcome.restore': 'Restaurar datos desde copia', 'welcome.add': 'Agregar los míos',
+  'welcome.loaded': 'Se agregaron {n} ingredientes de ejemplo', 'welcome.already': 'Los ingredientes de ejemplo ya están en tu despensa',
+  'ing.packageSize': 'Tamaño', 'ing.packageUnit': 'Unidad', 'ing.preferred': 'Preferido',
+  'ing.pkgNames': 'Bolsa|Caja|Bandeja|Botella|Lata|Frasco|Paquete|Cartón|Docena', 'ing.convLabel': '1 {unit} equivale a aprox.',
+  'ing.cantConvert': 'No se puede convertir {from} a {to}. Agrega la conversión arriba.', 'ing.bestBy': 'Consumir antes de',
+  'ing.convertTitle': '¿Convertir las cantidades existentes?',
+  'ing.convertText': 'La unidad cambia de {from} a {to}. ¿Convertir existencias y cantidades, o mantener los números tal como están?',
+  'ing.convert': 'Convertir', 'ing.keepNumbers': 'Mantener números',
+  'pantry.useBy': 'consumir antes del {date}', 'pantry.expired': 'vencido', 'pantry.soon': 'pronto',
+  'shop.cantConvert': 'Los tamaños de paquete no se pueden convertir: edita el ingrediente',
+  'extra.title': 'No está en la lista', 'extra.name': 'Artículo', 'extra.qty': 'Cantidad', 'extra.unit': 'Unidad',
+  'extra.add': '+ Agregar un artículo que no está en la lista', 'extra.remove': 'Quitar {name}',
+  'extra.errEmpty': 'Escribe el nombre del artículo', 'extra.added': 'Artículo agregado a la lista de compras',
+
+  'cook.undo': 'Deshacer', 'cook.undone': 'Cocina deshecha. La despensa se restauró.',
+  'pantry.low': 'Bajo', 'pantry.lowNote': 'Por debajo de {min} {unit}', 'pantry.filterAll': 'Todo', 'pantry.filterLow': 'Stock bajo',
+  'ing.minLabel': 'Mantener al menos', 'shop.src.restock': 'Reposición',
+  'newWeek.menu': 'Empezar una semana nueva…', 'newWeek.title': '¿Empezar una semana nueva?',
+  'newWeek.text': 'Comidas cocinadas que se quitan: {cooked}. Marcas de compras que se borran: {ticks}. Artículos fuera de la lista que se quitan: {extras}. Las comidas sin cocinar y el horario semanal se mantienen.',
+  'newWeek.action': 'Empezar semana nueva', 'newWeek.done': 'Semana nueva iniciada',
+  'newWeek.ready': 'Todas las comidas están cocinadas. ¿Empezar una semana nueva?', 'newWeek.start': 'Empezar semana nueva',
+
+  'backup.last.never': 'Última copia: nunca', 'backup.last.today': 'Última copia: hoy', 'backup.last.yesterday': 'Última copia: ayer', 'backup.last.days': 'Última copia: hace {n} días',
+  'backup.reminder': 'Sin copia desde hace {n} días. Descárgala desde el menú.', 'backup.reminderNever': 'Nunca has descargado una copia. Descárgala desde el menú.',
+  'backup.dismiss': 'Cerrar aviso', 'backup.share': 'Compartir copia de seguridad', 'backup.shareFailed': 'Compartir no está disponible aquí. Usa Descargar.',
+  'backup.received': 'Copia recibida. Revísala antes de restaurar.',
+  'backup.modeLabel': 'Cómo restaurar', 'backup.modeReplace': 'Reemplazar mis datos (predeterminado)', 'backup.modeMerge': 'Combinar con mis datos',
+  'backup.sumTitle': 'Qué cambiará', 'backup.sumLine': '{label}: {added} agregadas, {changed} cambiadas, {removed} quitadas',
+  'backup.sumPantry': 'Existencias: {changed} artículos cambiarán', 'backup.sum.saved': 'Recetas guardadas', 'backup.sum.plan': 'Comidas del plan semanal',
+  'backup.sum.ingredients': 'Ingredientes', 'backup.sum.essentials': 'Básicos semanales',
+  'backup.keepsWeek': 'Combinar mantiene el plan y las marcas de compras de esta semana.', 'backup.replaceWeek': 'Reemplazar también toma el plan y las marcas de compras de la copia.',
+  'backup.merged': 'Copia combinada con tus datos', 'backup.csvDone': 'Archivo CSV descargado',
+  'menu.shareBackup': 'Compartir copia de seguridad', 'menu.csvShop': 'Exportar lista de compras (CSV)', 'menu.csvPantry': 'Exportar despensa (CSV)',
+  'menu.printShop': 'Imprimir lista de compras', 'menu.lastBackup': 'Última copia',
+  'pwa.updated': 'Hay una versión nueva', 'pwa.reload': 'Recargar',
+  'storage.persisted': 'El almacenamiento está protegido contra borrado automático', 'storage.notPersisted': 'El navegador puede borrar estos datos si falta espacio. Descarga copias.',
+  'shop.share': 'Compartir lista', 'shop.shareTitle': 'Lista de compras', 'wake.keep': 'Mantener pantalla encendida',
+  'csv.category': 'Categoría', 'csv.item': 'Artículo', 'csv.amount': 'Cantidad', 'csv.unit': 'Unidad', 'csv.packages': 'Paquetes',
+  'csv.sources': 'Origen', 'csv.stock': 'Existencias', 'csv.bestBy': 'Consumir antes de', 'csv.keepAtLeast': 'Mantener al menos', 'csv.ingredient': 'Ingrediente',
+
+  'auto.meal': 'Comida', 'auto.riceBowl': 'Bowl de arroz', 'auto.bowl': 'Bowl', 'auto.wraps': 'Wraps',
+  'auto.riceRe': 'arroz', 'auto.quinoaRe': 'quinoa|cusc[uú]s', 'auto.tortillaRe': 'tortilla',
+  'auto.shortFrom': 'Pechuga de pollo|Pavo molido magro|Filete de salmón|Tofu extra firme',
+  'auto.shortTo': 'Pollo|Pavo|Salmón|Tofu',
+
+  'clear.title': '¿Borrar todas las comidas de esta semana?',
+  'clear.text': 'Las recetas guardadas, los ingredientes, la despensa y los ajustes semanales se mantendrán.',
+  'clear.action': 'Borrar plan semanal', 'clear.done': 'Plan de comidas semanal borrado',
+  'wipe.title': '¿Eliminar todos los ingredientes y la despensa?',
+  'wipe.text': 'Esto elimina las definiciones de ingredientes, los tamaños de paquete, las cantidades de la despensa y los básicos semanales. Descarga una copia antes si la necesitas.',
+  'wipe.action': 'Eliminar ingredientes y despensa', 'wipe.done': 'Ingredientes y despensa eliminados',
+
+  'theme.title': 'Tema', 'theme.intro': 'Elige un tema o crea una combinación personalizada.',
+  'theme.presets': 'Temas predefinidos', 'theme.custom': 'Tema personalizado', 'theme.main': 'Color principal',
+  'theme.accent': 'Color de acento', 'theme.light': 'Usar como tema claro', 'theme.dark': 'Usar como tema oscuro',
+  'theme.preview': 'Vista previa', 'theme.readable': 'Texto legible', 'theme.example': 'Botón de ejemplo',
+  'theme.accessibility': 'Detalles de accesibilidad', 'theme.selected': 'Tema {name} seleccionado',
+  'theme.customApplied': 'Tema personalizado aplicado', 'theme.contrast': 'Comprobación de contraste',
+  'theme.primary': 'Principal: {ratio}:1', 'theme.secondary': 'Secundario: {ratio}:1',
+  'theme.auto': 'Los colores del texto se eligen automáticamente.',
+  'theme.name.sunset': 'Atardecer', 'theme.name.espresso': 'Espresso', 'theme.name.sage': 'Salvia',
+  'theme.name.ocean': 'Océano', 'theme.name.berry': 'Frutos rojos', 'theme.name.slate': 'Pizarra',
+
+  'backup.title': '¿Restaurar esta copia?', 'backup.intro': 'Revisa la copia antes de reemplazar los datos de este dispositivo.',
+  'backup.restoreBtn': 'Restaurar esta copia', 'backup.date': 'Fecha de la copia', 'backup.unknownDate': 'Fecha no disponible',
+  'backup.ingredients': 'Ingredientes', 'backup.recipes': 'Recetas guardadas', 'backup.meals': 'Comidas en el plan semanal',
+  'backup.essentials': 'Básicos semanales',
+  'backup.older': 'Se detectó una copia antigua de MealPrep. Se actualizará al restaurar.',
+  'backup.invalid': 'Este archivo no es una copia válida de MealPrep. Tus datos actuales no se modificaron.',
+  'backup.restored': 'Datos de MealPrep restaurados correctamente',
+  'backup.restoreFailed': 'No se pudo restaurar la copia. Se conservaron tus datos actuales.',
+  'backup.downloaded': 'Copia de seguridad descargada',
+  'data.unreadable': 'No se pudieron leer los datos guardados. Se conservó una copia. Abre el menú para descargarla.',
+  'data.saveFailed': 'No se pudo guardar en este dispositivo. Descarga una copia ahora.',
+
+  'help.title': 'Ayuda', 'help.quickTitle': 'Inicio rápido',
+  'help.quick1': 'En Despensa, toca Ingredientes y agrega lo que compras y cocinas. Un paquete puede tener su propia unidad (una bandeja de 500 g). Para una unidad de conteo, como pechuga, indica cuántos gramos pesa una, para que los paquetes se conviertan.',
+  'help.quick2': 'En Plan, desactiva las comidas que no harás. Los horarios activos definen la meta semanal de porciones.',
+  'help.quick3': 'En Comidas, agrega comidas y elige ingredientes y porciones.',
+  'help.quick4': 'En Compras, revisa lo que falta. Marca los artículos al comprarlos y agrégalos a la despensa.',
+  'help.quick5': 'Después de cocinar, toca Cocinar y actualizar despensa.',
+  'help.gesturesTitle': 'Deslizar, + y búsqueda',
+  'help.gesturesText': 'Desliza una fila para actuar sobre ella, o mantén pulsado para ver su menú. Cada gesto tiene también un botón. El botón + agrega una comida, un ingrediente o un artículo de compras. La búsqueda encuentra comidas, recetas, ingredientes y artículos de la despensa en una sola lista. Deshacer aparece tras casi todas las eliminaciones.',
+  'help.installTitle': 'Instalar en Android',
+  'help.installText': 'Aloja esta carpeta en HTTPS, ábrela en Chrome o Edge y elige Instalar app. Tras la primera carga correcta, la app funciona sin conexión.',
+  'help.dataTitle': 'Datos y copias de seguridad',
+  'help.dataText': 'Los datos se guardan localmente en este navegador. Descarga copias de seguridad con regularidad. Borrar los datos del navegador puede eliminar los datos locales.',
+  'help.colorsTitle': 'Colores',
+  'help.colorsText': 'Elige un tema integrado o define colores principal y secundario personalizados. La app calcula superficies, texto, bordes y colores de acción legibles.',
+  'help.fullHelp': 'Abrir el archivo de ayuda completo', 'help.techDocs': 'Abrir la documentación técnica',
+
+  'type.Protein': 'Proteína', 'type.Carb': 'Carbohidrato', 'type.Hot Veggie': 'Vegetal caliente', 'type.Cold Veggie': 'Vegetal frío',
+  'type.Hot and Cold Veggie': 'Vegetal caliente y frío', 'type.Style': 'Estilo', 'type.Dressing': 'Aderezo',
+  'type.Dressing Ingredient': 'Ingrediente de aderezo', 'type.Weekly Essential': 'Básico semanal',
+
+  /* S4: undo, gestures, quick add, search, empty states, status line */
+  'undo.action': 'Deshacer', 'undo.done': 'Cambio deshecho',
+  'swipe.checked': 'Marcado como comprado', 'swipe.unchecked': 'Desmarcado',
+  'action.checkOff': 'Marcar como comprado', 'action.uncheck': 'Desmarcar',
+  'extra.removed': 'Artículo quitado', 'cook.mealDone': 'Comida cocinada y despensa actualizada',
+  'meals.cookOne': 'Cocinar esta comida', 'meals.build': 'Arma una comida con ingredientes',
+  'week.noMeals': 'Aún no hay comidas planeadas para esta semana.', 'pantry.emptyText': 'Tu despensa está vacía.',
+  'pantry.addTrack': 'Agrega ingredientes para llevar el inventario', 'shop.plan': 'Planea una comida para ver qué comprar',
+  'ings.addFirst': 'Agrega tu primer ingrediente',
+  'quick.title': 'Agregar', 'quick.meal': 'Comida', 'quick.mealHelp': 'Elige una receta guardada o empieza desde cero',
+  'quick.ingredient': 'Ingrediente', 'quick.ingredientHelp': 'Nombre, tipo y cantidad; más opciones después',
+  'quick.shop': 'Artículo de compras', 'quick.shopHelp': 'Algo que no está en la lista', 'fab.add': 'Agregar',
+  'search.open': 'Buscar', 'search.title': 'Buscar', 'search.placeholder': 'Comidas, recetas, ingredientes…',
+  'search.hint': 'Escribe una comida, receta, ingrediente o artículo de la despensa.', 'search.recent': 'Búsquedas recientes',
+  'search.none': 'Sin resultados', 'search.meals': 'Comidas', 'search.saved': 'Recetas guardadas',
+  'search.ings': 'Ingredientes', 'search.pantry': 'Despensa',
+  'hint.plan': 'Desliza una comida a la derecha para cocinarla, a la izquierda para quitarla. El menú ⋯ hace lo mismo.',
+  'hint.pantry': 'Desliza una fila para sumar o quitar un paquete. Los botones + y − hacen lo mismo.',
+  'hint.shop': 'Desliza a la derecha para marcar, a la izquierda para desmarcar. Tocar la casilla hace lo mismo.',
+  'hint.ok': 'Entendido',
+  'status.notSaved': 'No guardado', 'status.noBackup': 'Guardado en este dispositivo · sin copia todavía',
+  'status.backup': 'Guardado en este dispositivo · última copia {date}',
+  'busy.working': 'Trabajando…',
+
+  /* S5: usar pronto, desperdicio, variedad, herramientas del plan, plantillas, historial de cocina */
+  'soon.title': 'Usar pronto', 'soon.today': 'hoy', 'soon.expired': 'vencido',
+  'soon.days.one': '{n} día', 'soon.days.other': '{n} días',
+  'pantry.sort': 'Ordenar', 'pantry.sortCategory': 'Por categoría', 'pantry.sortBestBy': 'Fecha de consumo',
+  'pantry.discard': 'Desechar', 'pantry.discardFor': 'Desechar {name}',
+  'discard.title': 'Desechar {name}', 'discard.amount': 'Cantidad a desechar ({unit})', 'discard.reason': 'Motivo',
+  'discard.reason.expired': 'Vencido', 'discard.reason.spoiled': 'Echado a perder', 'discard.reason.left-over': 'Sobró',
+  'discard.reason.other': 'Otro', 'discard.action': 'Desechar', 'discard.more': 'Desechar…',
+  'discard.done': 'Desecho registrado', 'discard.none': 'Nada que desechar: el stock ya es 0',
+  'waste.title': 'Desperdicio de este mes', 'waste.total.one': '{n} desecho este mes', 'waste.total.other': '{n} desechos este mes',
+  'waste.none': 'Nada desechado este mes.', 'waste.row': '{name}: {qty} {unit}',
+  'waste.count.one': '{n} vez', 'waste.count.other': '{n} veces',
+  'saved.expiring': 'Usa lo que vence', 'saved.expiringUses': 'usa {items}', 'saved.mostCooked': 'Más cocinadas',
+  'variety.chip': '{name} aparece {n} veces esta semana', 'variety.title': 'Límite de variedad',
+  'variety.menu': 'Límite de variedad: {n} por semana',
+  'tpl.count.one': '{n} comida', 'tpl.count.other': '{n} comidas', 'tpl.schedule': 'Horario actualizado',
+  'tpl.noMeals': 'Primero planea algunas comidas y luego guarda la semana.', 'tpl.needName': 'Primero ponle un nombre a la plantilla.',
+  'planTools.surprise': 'Sorpréndeme', 'planTools.copyLast': 'Copiar la semana pasada', 'planTools.templates': 'Plantillas',
+  'add.added.one': 'Se agregó {n} comida a la semana', 'add.added.other': 'Se agregaron {n} comidas a la semana',
+  'surprise.none': 'No queda espacio en la semana, o aún no hay recetas guardadas.',
+  'copy.none': 'Nada que copiar: no hay una semana anterior guardada, o la semana no tiene espacio.',
+  'tpl.title': 'Plantillas', 'tpl.saveThis': 'Guardar esta semana como plantilla', 'tpl.namePlaceholder': 'Nombre de la plantilla',
+  'tpl.save': 'Guardar plantilla', 'tpl.apply': 'Aplicar', 'tpl.delete': 'Eliminar', 'tpl.deleteAria': 'Eliminar plantilla {name}',
+  'tpl.nameAria': 'Nombre de la plantilla', 'tpl.empty': 'Aún no hay plantillas.', 'tpl.saved': 'Plantilla guardada',
+  'tpl.deleted': 'Plantilla eliminada', 'tpl.deleteTitle': '¿Eliminar esta plantilla?',
+  'tpl.deleteText': 'Las recetas guardadas y esta semana no cambian.', 'tpl.deleteAction': 'Eliminar plantilla',
+  'tpl.none': 'Nada que aplicar: la semana no tiene espacio, o la plantilla está vacía.',
+  'cook.never': 'Sin cocinar todavía', 'cook.lastToday': 'Última vez hoy',
+  'cook.daysAgo.one': 'Última vez hace {n} día', 'cook.daysAgo.other': 'Última vez hace {n} días',
+  'cook.weeksAgo.one': 'Última vez hace {n} semana', 'cook.weeksAgo.other': 'Última vez hace {n} semanas',
+  'cook.times.one': 'cocinada {n} vez', 'cook.times.other': 'cocinada {n} veces',
+};
+
+const DICT = { en, es };
+let lang = 'en';
+
+function setLang(l) {
+  lang = l === 'es' ? 'es' : 'en';
+  if (typeof document !== 'undefined') document.documentElement.lang = lang;   // no page in Node tests
+}
+
+function t(key, params) {
+  const s = DICT[lang][key] ?? en[key];
+  if (s == null) return key;
+  return params ? s.replace(/\{(\w+)\}/g, (_, k) => params[k] ?? '') : s;
+}
+
+const tn = (key, n, params) => t(`${key}.${n === 1 ? 'one' : 'other'}`, { n, ...params });
+const tl = (key) => t(key).split('|');
+
+/**
+ * Words for automatic meal names in the current language, plus the short names of the sample
+ * proteins in both languages (so a name from either language is shortened). Passed to logic.js.
+ */
+function autoWords() {
+  const short = {};
+  for (const l of ['en', 'es']) {
+    const from = DICT[l]['auto.shortFrom'].split('|'), to = DICT[l]['auto.shortTo'].split('|');
+    from.forEach((name, i) => { short[name] = to[i]; });
+  }
+  return {
+    meal: t('auto.meal'), riceBowl: t('auto.riceBowl'), bowl: t('auto.bowl'), wraps: t('auto.wraps'),
+    rice: new RegExp(t('auto.riceRe'), 'i'), quinoa: new RegExp(t('auto.quinoaRe'), 'i'),
+    tortilla: new RegExp(t('auto.tortillaRe'), 'i'), short,
+  };
+}
+
+function typeLabel(type) {
+  const k = 'type.' + type;
+  const v = t(k);
+  return v === k ? type : v;
+}
+
+/** Fills every element tagged with data-i18n, data-i18n-placeholder or data-i18n-aria. */
+function applyStatic(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  root.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+}
+
+// ---- tools/editor/editor-core.js
+/*
+ * Pure helpers for the offline laptop editor (S6). No DOM, no storage, no network.
+ *
+ * Business rules come from js/logic.js. The build (tools/build-editor.mjs) inlines logic.js,
+ * i18n.js and this file into one page, and strips the import lines below, so every name used
+ * here must also exist in logic.js.
+ *
+ * The editor keeps the backup as the raw envelope it opened and edits that object in place.
+ * Fields the editor does not know therefore survive a round trip. Only the lists the rules
+ * need (ingredients, recipes, the week plan, essentials, extras) are read through a view.
+ */
+
+
+/* ---------- editor text (English and Spanish) ---------- */
+
+const EN = {
+  title: 'MealPrep laptop editor', open: 'Open backup…', export: 'Export…', help: 'Help', langToggle: 'Español',
+  dropHint: 'Drop a MealPrep backup file here, or use Open backup. The file stays on this computer.',
+  tabIngredients: 'Ingredients', tabRecipes: 'Recipes', tabEssentials: 'Essentials & extras', tabWeek: 'Week (view only)',
+  search: 'Search by name', newIngredient: 'New ingredient', noSelection: 'Select an ingredient, or create one.',
+  name: 'Name', type: 'Type', parent: 'Parent (dressing ingredient)', amount: 'Amount per serving', unit: 'Unit',
+  stock: 'Stock', bestBy: 'Best by', minStock: 'Keep at least', notes: 'Notes',
+  conversion: 'Conversion (1 unit equals)', convPer: 'Amount', convUnit: 'Unit',
+  packages: 'Packages', pkgLabel: 'Label', pkgSize: 'Size', pkgUnit: 'Unit', pkgPreferred: 'Preferred',
+  barcode: 'Barcode', store: 'Store', price: 'Price', addPackage: 'Add package', remove: 'Remove',
+  save: 'Save', cancel: 'Cancel', delete: 'Delete', confirmDelete: 'Delete {name}? {refs}',
+  refs: 'It is used in {n} meals.', newRecipe: 'Saved recipes',
+  protein: 'Protein', carb: 'Carb', style: 'Style', cold: 'Cold veggies', hot: 'Hot veggies', dressings: 'Dressings',
+  servings: 'Servings', defaultServings: 'Default servings', favorite: 'Favorite',
+  essentials: 'Weekly essentials', addEssential: 'Add essential', needed: 'Needed',
+  extras: 'Off-list extras', extraName: 'Extra', qty: 'Amount', addExtra: 'Add extra',
+  weekTitle: 'Week plan and schedule (view only)', weekReadOnly: 'The week plan, schedule and waste log are shown here only. Change them in the app.',
+  matrix: 'Schedule', planList: 'Planned meals', wasteCount: 'Waste entries', none: 'None',
+  exportTitle: 'Review before download', changes: 'What changed (compared with the file you opened)',
+  section_ingredients: 'Ingredients', section_recipes: 'Saved recipes', section_plan: 'Week plan',
+  section_essentials: 'Weekly essentials', section_stock: 'Pantry stock changed', added: 'added', changed: 'changed', removed: 'removed',
+  blocked: 'Fix these problems before you can download.', problems: 'Problems', noProblems: 'No problems found.',
+  warnings: 'Warnings (these do not block the download)',
+  download: 'Download', close: 'Close', ready: 'Ready to download',
+  reason_notJson: 'This file is not valid JSON, so it was not opened.',
+  reason_notBackup: 'This is not a MealPrep backup, so it was not opened.',
+  reason_noIngredients: 'This backup has no ingredient list, so it was not opened.',
+  opened: 'Opened {file}.', converted: 'This file is from an older format. It was converted when opened, and fields the editor does not know were dropped.',
+  confirmReplace: 'Replace the backup you are editing? Changes that are not downloaded will be lost.',
+  confirmLeave: 'You have changes that are not downloaded.',
+  err_duplicate: 'Another ingredient is already called “{name}”. Names must be unique.',
+  err_empty: 'The name is required.', err_missing: 'That ingredient no longer exists.',
+  notInList: ' (not in list)', essExists: 'That essential is already on the list.',
+  saved: 'Saved.', deleted: 'Deleted.', noFile: 'No backup is open yet.',
+  viewOnlyNote: 'Waste entries are added on the phone.',
+  code_emptyName: 'The name is empty.', code_dupName: 'The name is used by another ingredient (case does not count).',
+  code_badDate: 'Best by must be a real date in YYYY-MM-DD form.', code_pkgNoSize: 'A package has no size.',
+  code_pkgTwoPreferred: 'More than one package is marked preferred.', code_barcodeNotText: 'The barcode must be text.',
+  code_negative: 'The number is negative.', code_refMissing: 'Refers to an ingredient that is not in the list.',
+  section_ingredient: 'Ingredient', section_recipe: 'Recipe', section_plan: 'Planned meal', section_essential: 'Essential', section_extra: 'Extra',
+  helpText: 'Open a backup from the phone (menu → Backup). Edit ingredients, packages, recipes, essentials and extras. Every name is checked before you download. Download the file and restore it on the phone with Backup → Restore, which shows a preview first.',
+  helpPrivacy: 'Nothing is saved in this browser and nothing is uploaded. Close the page to forget the file. Use Export to keep your work.',
+};
+
+const ES = {
+  title: 'Editor de MealPrep para portátil', open: 'Abrir copia…', export: 'Exportar…', help: 'Ayuda', langToggle: 'English',
+  dropHint: 'Suelta aquí un archivo de copia de MealPrep, o usa Abrir copia. El archivo se queda en este equipo.',
+  tabIngredients: 'Ingredientes', tabRecipes: 'Recetas', tabEssentials: 'Básicos y extras', tabWeek: 'Semana (solo lectura)',
+  search: 'Buscar por nombre', newIngredient: 'Nuevo ingrediente', noSelection: 'Selecciona un ingrediente o crea uno.',
+  name: 'Nombre', type: 'Tipo', parent: 'Padre (ingrediente de aderezo)', amount: 'Cantidad por porción', unit: 'Unidad',
+  stock: 'Existencias', bestBy: 'Consumir antes de', minStock: 'Mantener al menos', notes: 'Notas',
+  conversion: 'Conversión (1 unidad equivale a)', convPer: 'Cantidad', convUnit: 'Unidad',
+  packages: 'Presentaciones', pkgLabel: 'Etiqueta', pkgSize: 'Tamaño', pkgUnit: 'Unidad', pkgPreferred: 'Preferida',
+  barcode: 'Código de barras', store: 'Tienda', price: 'Precio', addPackage: 'Añadir presentación', remove: 'Quitar',
+  save: 'Guardar', cancel: 'Cancelar', delete: 'Eliminar', confirmDelete: '¿Eliminar {name}? {refs}',
+  refs: 'Se usa en {n} comidas.', newRecipe: 'Recetas guardadas',
+  protein: 'Proteína', carb: 'Carbohidrato', style: 'Estilo', cold: 'Vegetales fríos', hot: 'Vegetales calientes', dressings: 'Aderezos',
+  servings: 'Porciones', defaultServings: 'Porciones por defecto', favorite: 'Favorita',
+  essentials: 'Básicos semanales', addEssential: 'Añadir básico', needed: 'Necesario',
+  extras: 'Extras fuera de la lista', extraName: 'Extra', qty: 'Cantidad', addExtra: 'Añadir extra',
+  weekTitle: 'Plan y horario de la semana (solo lectura)', weekReadOnly: 'El plan, el horario y el registro de desperdicio se muestran aquí solo para consulta. Cámbialos en la app.',
+  matrix: 'Horario', planList: 'Comidas planeadas', wasteCount: 'Registros de desperdicio', none: 'Ninguno',
+  exportTitle: 'Revisa antes de descargar', changes: 'Qué cambió (comparado con el archivo abierto)',
+  section_ingredients: 'Ingredientes', section_recipes: 'Recetas guardadas', section_plan: 'Plan semanal',
+  section_essentials: 'Básicos semanales', section_stock: 'Existencias cambiadas', added: 'añadidos', changed: 'cambiados', removed: 'quitados',
+  blocked: 'Corrige estos problemas antes de poder descargar.', problems: 'Problemas', noProblems: 'No se encontraron problemas.',
+  warnings: 'Avisos (no impiden la descarga)',
+  download: 'Descargar', close: 'Cerrar', ready: 'Listo para descargar',
+  reason_notJson: 'Este archivo no es JSON válido, así que no se abrió.',
+  reason_notBackup: 'Este archivo no es una copia de MealPrep, así que no se abrió.',
+  reason_noIngredients: 'Esta copia no tiene lista de ingredientes, así que no se abrió.',
+  opened: 'Se abrió {file}.', converted: 'Este archivo es de un formato anterior. Se convirtió al abrirlo, y los campos que el editor no conoce se quitaron.',
+  confirmReplace: '¿Reemplazar la copia que editas? Los cambios no descargados se perderán.',
+  confirmLeave: 'Tienes cambios sin descargar.',
+  err_duplicate: 'Ya existe un ingrediente llamado “{name}”. Los nombres deben ser únicos.',
+  err_empty: 'El nombre es obligatorio.', err_missing: 'Ese ingrediente ya no existe.',
+  notInList: ' (no está en la lista)', essExists: 'Ese básico ya está en la lista.',
+  saved: 'Guardado.', deleted: 'Eliminado.', noFile: 'Todavía no hay una copia abierta.',
+  viewOnlyNote: 'Los registros de desperdicio se añaden en el teléfono.',
+  code_emptyName: 'El nombre está vacío.', code_dupName: 'Otro ingrediente usa este nombre (no importan mayúsculas).',
+  code_badDate: 'Consumir antes de debe ser una fecha real en formato AAAA-MM-DD.', code_pkgNoSize: 'Una presentación no tiene tamaño.',
+  code_pkgTwoPreferred: 'Más de una presentación está marcada como preferida.', code_barcodeNotText: 'El código de barras debe ser texto.',
+  code_negative: 'El número es negativo.', code_refMissing: 'Hace referencia a un ingrediente que no está en la lista.',
+  section_ingredient: 'Ingrediente', section_recipe: 'Receta', section_plan: 'Comida planeada', section_essential: 'Básico', section_extra: 'Extra',
+  helpText: 'Abre una copia desde el teléfono (menú → Copia de seguridad). Edita ingredientes, presentaciones, recetas, básicos y extras. Cada nombre se revisa antes de descargar. Descarga el archivo y restaura en el teléfono con Copia de seguridad → Restaurar, que muestra una vista previa primero.',
+  helpPrivacy: 'No se guarda nada en este navegador y no se sube nada. Cierra la página para olvidar el archivo. Usa Exportar para conservar tu trabajo.',
+};
+
+const EDITOR_DICT = { en: EN, es: ES };
+
+/** Editor text in one language; {name}-style parameters are filled in. English is the fallback. */
+function et(lang, key, params) {
+  const L = EDITOR_DICT[lang === 'es' ? 'es' : 'en'];
+  const s = L[key] ?? EN[key] ?? key;
+  return params ? s.replace(/\{(\w+)\}/g, (_, k) => params[k] ?? '') : s;
+}
+
+/* ---------- opening a file ---------- */
+
+/* The lists the editor works on. Missing ones are created empty, as parseBackup already treats them. */
+const LIST_KEYS = ['ingredients', 'savedMeals', 'currentMealPlan', 'weeklyEssentials', 'extras'];
+const MEAL_LISTS = ['savedMeals', 'currentMealPlan'];
+
+/**
+ * Reads the text of one backup file. Returns { ok, doc, converted } or { ok: false, reason }.
+ * reason is 'notJson', 'notBackup' or 'noIngredients'. Nothing is repaired silently: a bad file stops here.
+ */
+function readBackupText(text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return { ok: false, reason: 'notJson' }; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'notBackup' };
+  let parsed;
+  try {
+    parsed = parseBackup(raw, defaultState('en'));
+  } catch {
+    return { ok: false, reason: raw.format === BACKUP_FORMAT ? 'noIngredients' : 'notBackup' };
+  }
+  let doc;
+  if (parsed.meta.legacy) {
+    // Older shapes are converted once, through the app's own migration, and the user is told.
+    doc = buildBackup(parsed.state);
+  } else {
+    doc = structuredClone(raw);
+  }
+  const d = doc.data;
+  for (const k of LIST_KEYS) if (!Array.isArray(d[k])) d[k] = [];
+  if (!d.shoppingChecks || typeof d.shoppingChecks !== 'object') d.shoppingChecks = {};
+  for (const k of MEAL_LISTS) {
+    for (const m of d[k]) {
+      if (!m || typeof m !== 'object') continue;
+      for (const f of ['cold', 'hot', 'dressings']) {
+        if (!Array.isArray(m[f])) m[f] = f === 'cold' && Array.isArray(m.veggies) ? m.veggies : [];
+      }
+    }
+  }
+  return { ok: true, doc, converted: !!parsed.meta.legacy };
+}
+
+/* ---------- the view the rules work on ---------- */
+
+/**
+ * A state-shaped view over the raw envelope, for the logic.js rules. The arrays are the same objects
+ * as in the document, so in-place rule changes land in the document. syncDoc writes replaced arrays back.
+ */
+function docView(doc) {
+  const d = doc.data;
+  return {
+    lang: d.lang, ingredients: d.ingredients, saved: d.savedMeals, plan: d.currentMealPlan,
+    essentials: d.weeklyEssentials, extras: d.extras, checks: d.shoppingChecks,
+  };
+}
+
+function syncDoc(doc, view) {
+  const d = doc.data;
+  d.ingredients = view.ingredients;
+  d.savedMeals = view.saved;
+  d.currentMealPlan = view.plan;
+  d.weeklyEssentials = view.essentials;
+  d.extras = view.extras;
+  return doc;
+}
+
+/* ---------- edits ---------- */
+
+const clampNum = (v) => Math.max(0, Number(v) || 0);
+
+/**
+ * Creates (id=null) or updates an ingredient from a form draft. Uses upsertIngredient from logic.js,
+ * so duplicates and renames behave as in the app. Stock is set here because the rule leaves it alone.
+ */
+function saveIngredient(doc, draft, id = null) {
+  const view = docView(doc);
+  const conv = Number(draft.convPer) > 0 && String(draft.convUnit || '').trim()
+    ? { per: Number(draft.convPer), unit: String(draft.convUnit).trim() } : null;
+  const res = upsertIngredient(view, { ...draft, conv }, id);
+  if (res.ok) {
+    const x = view.ingredients.find((i) => i.id === res.id);
+    if (x && draft.stock !== undefined) x.stock = clampNum(draft.stock);
+  }
+  syncDoc(doc, view);
+  return res;
+}
+
+/** Removes an ingredient and its essential link. Recipes that used it keep the name, as in the app. */
+function removeIngredientById(doc, id) {
+  const view = docView(doc);
+  const ok = deleteIngredient(view, id);
+  syncDoc(doc, view);
+  return ok;
+}
+
+/** How many planned meals and recipes use an ingredient, for the delete prompt. */
+function ingredientUses(doc, id) {
+  const view = docView(doc);
+  const x = view.ingredients.find((i) => i.id === id);
+  return x ? ingredientRefCount(view, x.item) : 0;
+}
+
+/** Changes a recipe's fields. Only the known fields are written; anything else on the recipe stays. */
+function saveRecipe(doc, id, draft) {
+  const m = doc.data.savedMeals.find((x) => x.id === id);
+  if (!m) return false;
+  const name = String(draft.name ?? '').trim();
+  const list = (v) => (Array.isArray(v) ? v.map((s) => String(s).trim()).filter(Boolean) : []);
+  Object.assign(m, {
+    name,
+    custom: !!name,
+    protein: String(draft.protein ?? '').trim(),
+    carb: String(draft.carb ?? '').trim(),
+    style: String(draft.style ?? '').trim(),
+    cold: list(draft.cold), hot: list(draft.hot), dressings: list(draft.dressings),
+    servings: Math.max(0, Math.round(Number(draft.servings) || 0)),
+    defaultServings: Math.max(0, Math.round(Number(draft.defaultServings) || 0)),
+    favorite: !!draft.favorite,
+  });
+  return true;
+}
+
+function saveEssential(doc, id, { qty, needed }) {
+  const e = doc.data.weeklyEssentials.find((x) => x.id === id);
+  if (!e) return false;
+  e.qty = clampNum(qty);
+  e.needed = !!needed;
+  return true;
+}
+
+function addEssentialByName(doc, name) {
+  const view = docView(doc);
+  const res = addEssential(view, name);
+  syncDoc(doc, view);
+  return res;
+}
+
+function removeEssentialById(doc, id) {
+  const view = docView(doc);
+  const ok = removeEssential(view, id);
+  syncDoc(doc, view);
+  return ok;
+}
+
+function addExtra(doc, { name, qty, unit }) {
+  const n = String(name ?? '').trim();
+  if (!n) return null;
+  const x = { id: uid(), name: n, qty: clampNum(qty), unit: String(unit ?? '').trim(), checked: false };
+  doc.data.extras.push(x);
+  return x;
+}
+
+function saveExtra(doc, id, { name, qty, unit }) {
+  const x = doc.data.extras.find((e) => e.id === id);
+  const n = String(name ?? '').trim();
+  if (!x || !n) return false;
+  Object.assign(x, { name: n, qty: clampNum(qty), unit: String(unit ?? '').trim() });
+  return true;
+}
+
+function removeExtra(doc, id) {
+  const before = doc.data.extras.length;
+  doc.data.extras = doc.data.extras.filter((e) => e.id !== id);
+  return doc.data.extras.length < before;
+}
+
+/* ---------- validation (the rules the app applies, checked before export) ---------- */
+
+/* Codes that are shown but do not block the download. */
+const WARNING_CODES = new Set(['refMissing']);
+
+const isNeg = (v) => v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) < 0;
+
+/**
+ * Every problem in the document, with its place: [{ section, name, field, code, severity }].
+ * severity is 'error' (blocks export) or 'warning'. An empty list means the file is clean.
+ */
+function validateDoc(doc) {
+  const d = doc.data, out = [];
+  const add = (section, name, field, code) =>
+    out.push({ section, name, field, code, severity: WARNING_CODES.has(code) ? 'warning' : 'error' });
+
+  const seen = new Set();
+  for (const x of d.ingredients) {
+    const name = String(x.item ?? '').trim() || '—';
+    const key = lc(x.item).trim();
+    if (!key) add('ingredient', name, 'item', 'emptyName');
+    else if (seen.has(key)) add('ingredient', name, 'item', 'dupName');
+    seen.add(key);
+    for (const f of ['q', 'stock', 'min']) if (isNeg(x[f])) add('ingredient', name, f, 'negative');
+    if (x.conv && isNeg(x.conv.per)) add('ingredient', name, 'conversion', 'negative');
+    if (x.bestBy != null && x.bestBy !== '' && !cleanDate(x.bestBy)) add('ingredient', name, 'bestBy', 'badDate');
+    let preferred = 0;
+    for (const p of Array.isArray(x.pkgs) ? x.pkgs : []) {
+      if (!p || typeof p !== 'object') continue;
+      if (p.preferred === true) preferred++;
+      if (!(Number(p.qty) > 0)) add('ingredient', name, 'package', 'pkgNoSize');
+      if (isNeg(p.qty) || isNeg(p.price)) add('ingredient', name, 'package', 'negative');
+      if (p.barcode != null && typeof p.barcode !== 'string') add('ingredient', name, 'barcode', 'barcodeNotText');
+    }
+    if (preferred > 1) add('ingredient', name, 'package', 'pkgTwoPreferred');
+  }
+
+  const names = new Set(d.ingredients.map((x) => lc(x.item).trim()));
+  const missing = (v) => !!v && !names.has(lc(v).trim());
+  for (const [section, list] of [['recipe', d.savedMeals], ['plan', d.currentMealPlan]]) {
+    for (const m of list) {
+      const name = String(m.name || m.protein || m.id || '—');
+      for (const f of ['servings', 'defaultServings']) if (isNeg(m[f])) add(section, name, f, 'negative');
+      for (const f of ['protein', 'carb', 'style']) if (missing(m[f])) add(section, name, f, 'refMissing');
+      for (const f of ['cold', 'hot', 'dressings']) for (const v of m[f] || []) if (missing(v)) add(section, name, f, 'refMissing');
+    }
+  }
+
+  const ids = new Set(d.ingredients.map((x) => x.id));
+  for (const e of d.weeklyEssentials) {
+    const name = String(e.name || e.id || '—');
+    if (!ids.has(e.ingredientId)) add('essential', name, 'ingredient', 'refMissing');
+    if (isNeg(e.qty)) add('essential', name, 'qty', 'negative');
+  }
+  for (const x of d.extras) {
+    const name = String(x.name || '—');
+    if (isNeg(x.qty)) add('extra', name, 'qty', 'negative');
+  }
+  return out;
+}
+
+/** True when any problem blocks the download. */
+const isBlocked = (problems) => problems.some((p) => p.severity === 'error');
+
+/* ---------- review and export ---------- */
+
+/**
+ * What changed since the file was opened, counted with the app's own restore preview rules
+ * (summarizeRestore and backupCounts), so the numbers match what the phone will show.
+ */
+function changeSummary(baseline, doc) {
+  const before = parseBackup(structuredClone(baseline), defaultState('en')).state;
+  const after = parseBackup(structuredClone(doc), defaultState('en')).state;
+  return { changes: summarizeRestore(before, after), counts: backupCounts(after) };
+}
+
+/**
+ * The document to download: the same envelope, with a new exportedAt and the schemaVersion kept.
+ * It is not rebuilt with buildBackup, because that would drop the fields the editor does not know.
+ */
+function exportDoc(doc, now = new Date()) {
+  const out = structuredClone(doc);
+  out.format = BACKUP_FORMAT;
+  out.schemaVersion = out.schemaVersion || BACKUP_SCHEMA;
+  out.exportedAt = now.toISOString();
+  return out;
+}
+
+function exportFileName(now = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `MealPrepPlanner_${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
+}
+
+// ---- tools/editor/editor.js
+/*
+ * Screens of the offline laptop editor (S6). Renders into #app. Every rule is in editor-core.js
+ * or logic.js; this file only reads forms, calls those rules and draws the result.
+ * Nothing here writes to browser storage, cookies or the network.
+ */
+
+
+
+
+const app = document.getElementById('app');
+const dlg = document.getElementById('dlg');
+const fileInput = document.getElementById('file');
+const exportBtn = document.getElementById('exportBtn');
+
+const ui = {
+  lang: detectLang(), tab: 'ingredients', doc: null, baseline: null, file: '', converted: false,
+  sel: null, selMeal: null, filter: '', notice: '', dirty: false,
+};
+
+const tx = (key, params) => et(ui.lang, key, params);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const byLabel = (a, b) => String(a).localeCompare(String(b), ui.lang);
+
+const TABS = { ingredients: 'tabIngredients', recipes: 'tabRecipes', essentials: 'tabEssentials', week: 'tabWeek' };
+const FIELD_KEY = {
+  item: 'name', ingredient: 'name', q: 'amount', stock: 'stock', min: 'minStock', bestBy: 'bestBy',
+  package: 'packages', barcode: 'barcode', conversion: 'conversion', servings: 'servings',
+  defaultServings: 'defaultServings', protein: 'protein', carb: 'carb', style: 'style', cold: 'cold',
+  hot: 'hot', dressings: 'dressings', qty: 'qty',
+};
+const names = (type) => ui.doc.data.ingredients.filter((i) => (type ? i.type === type : true)).map((i) => i.item).sort(byLabel);
+const typeNames = (types) => ui.doc.data.ingredients.filter((i) => types.includes(i.type)).map((i) => i.item).sort(byLabel);
+
+/* ---------- rendering ---------- */
+
+function applyText() {
+  document.documentElement.lang = ui.lang;
+  document.title = tx('title');
+  document.querySelectorAll('[data-ed]').forEach((el) => { el.textContent = tx(el.dataset.ed); });
+}
+
+function render() {
+  setLang(ui.lang);
+  applyText();
+  if (!ui.doc) {
+    app.innerHTML = `<div class="drop">${esc(tx('dropHint'))}</div>${ui.notice ? `<div class="notice">${esc(ui.notice)}</div>` : ''}`;
+    exportBtn.disabled = true;
+    ui.notice = '';
+    return;
+  }
+  const problems = validateDoc(ui.doc);
+  exportBtn.disabled = isBlocked(problems);
+  const tabs = `<nav class="tabs" role="tablist">${Object.entries(TABS).map(([k, key]) =>
+    `<button type="button" role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-id="${k}">${esc(tx(key))}</button>`).join('')}</nav>`;
+  app.innerHTML = [
+    ui.notice ? `<div class="notice">${esc(ui.notice)}</div>` : '',
+    ui.converted ? `<div class="problems">${esc(tx('converted'))}</div>` : '',
+    problemsHtml(problems),
+    tabs,
+    ui.tab === 'recipes' ? recipesHtml() : ui.tab === 'essentials' ? essentialsHtml()
+      : ui.tab === 'week' ? weekHtml() : ingredientsHtml(),
+  ].join('');
+  ui.notice = '';
+}
+
+function problemsHtml(problems) {
+  if (!problems.length) return '';
+  const blocking = isBlocked(problems);
+  const items = problems.map((p) =>
+    `<li>${esc(tx('section_' + p.section))} · ${esc(p.name)} · ${esc(tx(FIELD_KEY[p.field] || 'name'))}: ${esc(tx('code_' + p.code))}</li>`).join('');
+  return `<div class="problems ${blocking ? 'blocked' : ''}"><strong>${esc(tx('problems'))} (${problems.length})</strong> — ${esc(tx(blocking ? 'blocked' : 'warnings'))}<ul>${items}</ul></div>`;
+}
+
+/* Ingredients */
+
+function ingListHtml() {
+  const q = ui.filter.trim().toLowerCase();
+  return ui.doc.data.ingredients
+    .filter((i) => !q || String(i.item).toLowerCase().includes(q))
+    .slice().sort((a, b) => byLabel(a.item, b.item))
+    .map((i) => `<button type="button" data-act="selIng" data-id="${esc(i.id)}" aria-current="${ui.sel === i.id}">${esc(i.item)}<small>${esc(typeLabel(i.type))}${i.bestBy ? ' · ' + esc(i.bestBy) : ''}</small></button>`)
+    .join('');
+}
+
+function ingredientsHtml() {
+  return `<div class="split"><div class="card">
+      <div class="actions" style="margin-bottom:8px"><input type="search" id="filter" value="${esc(ui.filter)}" placeholder="${esc(tx('search'))}" style="flex:1"><button type="button" class="primary" data-act="newIng">${esc(tx('newIngredient'))}</button></div>
+      <div class="list" id="ingList">${ingListHtml()}</div>
+    </div>
+    <div class="card" id="detail">${ingDetailHtml()}</div></div>`;
+}
+
+function selectOptions(list, current, blank = false) {
+  const set = new Set(list);
+  const all = current && !set.has(current) ? [...list, current] : list;
+  return (blank ? `<option value="">—</option>` : '') + all.map((n) =>
+    `<option value="${esc(n)}" ${n === current ? 'selected' : ''}>${esc(n)}${set.has(n) ? '' : esc(tx('notInList'))}</option>`).join('');
+}
+
+function ingDetailHtml() {
+  if (!ui.sel) return `<p class="muted">${esc(tx('noSelection'))}</p>`;
+  const isNew = ui.sel === 'new';
+  const x = isNew ? { item: '', type: 'Protein', parent: '', q: 1, unit: 'unit', stock: 0, pkgs: [], notes: '' }
+    : ui.doc.data.ingredients.find((i) => i.id === ui.sel);
+  if (!x) return `<p class="muted">${esc(tx('err_missing'))}</p>`;
+  const others = ui.doc.data.ingredients.filter((i) => i.id !== x.id).map((i) => i.item).sort(byLabel);
+  const typeOpts = TYPES.map((T) => `<option value="${esc(T)}" ${T === x.type ? 'selected' : ''}>${esc(typeLabel(T))}</option>`).join('');
+  const conv = x.conv || {};
+  const field = (key, input, cls = '') => `<label class="${cls}">${esc(tx(key))}${input}</label>`;
+  return `<h2 style="font-size:17px;margin:0 0 10px">${esc(isNew ? tx('newIngredient') : x.item)}</h2>
+    <div class="grid">
+      ${field('name', `<input data-f="item" value="${esc(x.item)}">`)}
+      ${field('type', `<select data-f="type">${typeOpts}</select>`)}
+      ${field('parent', `<select data-f="parent">${selectOptions(others, x.parent || '', true)}</select>`)}
+      ${field('amount', `<input data-f="q" type="number" min="0" step="any" value="${esc(x.q)}">`)}
+      ${field('unit', `<input data-f="unit" value="${esc(x.unit)}">`)}
+      ${field('stock', `<input data-f="stock" type="number" min="0" step="any" value="${esc(x.stock)}">`)}
+      ${field('bestBy', `<input data-f="bestBy" type="date" value="${esc(x.bestBy || '')}">`)}
+      ${field('minStock', `<input data-f="min" type="number" min="0" step="any" value="${esc(x.min || '')}">`)}
+      ${field('convPer', `<input data-f="convPer" type="number" min="0" step="any" value="${esc(conv.per || '')}">`)}
+      ${field('convUnit', `<input data-f="convUnit" value="${esc(conv.unit || '')}">`)}
+      ${field('notes', `<input data-f="notes" value="${esc(x.notes)}">`, 'wide')}
+    </div>
+    <h3>${esc(tx('packages'))}</h3>
+    <div style="overflow:auto"><table class="pkg-table"><thead><tr>
+      <th>${esc(tx('pkgLabel'))}</th><th>${esc(tx('pkgSize'))}</th><th>${esc(tx('pkgUnit'))}</th><th>${esc(tx('pkgPreferred'))}</th>
+      <th>${esc(tx('barcode'))}</th><th>${esc(tx('store'))}</th><th>${esc(tx('price'))}</th><th></th></tr></thead>
+      <tbody id="pkgBody">${(x.pkgs || []).map(pkgRowHtml).join('')}</tbody></table></div>
+    <div class="addrow"><button type="button" data-act="addPkg">${esc(tx('addPackage'))}</button></div>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="danger" data-act="delIng" data-id="${esc(x.id)}">${esc(tx('delete'))}</button>`}
+      <button type="button" data-act="cancelIng">${esc(tx('cancel'))}</button>
+      <button type="button" class="primary" data-act="saveIng">${esc(tx('save'))}</button>
+    </div>`;
+}
+
+function pkgRowHtml(p) {
+  return `<tr class="pkg-row">
+    <td><input data-p="label" value="${esc(p.label)}"></td>
+    <td><input data-p="qty" type="number" min="0" step="any" value="${esc(p.qty)}"></td>
+    <td><input data-p="unit" value="${esc(p.unit || '')}"></td>
+    <td><input type="radio" name="pref" data-p="pref" ${p.preferred ? 'checked' : ''} aria-label="${esc(tx('pkgPreferred'))}"></td>
+    <td><input data-p="barcode" value="${esc(p.barcode || '')}" inputmode="numeric"></td>
+    <td><input data-p="store" value="${esc(p.store || '')}"></td>
+    <td><input data-p="price" type="number" min="0" step="any" value="${esc(p.price ?? '')}"></td>
+    <td><button type="button" class="danger" data-act="delPkg">${esc(tx('remove'))}</button></td>
+  </tr>`;
+}
+
+function readIngForm() {
+  const f = (k) => app.querySelector(`#detail [data-f="${k}"]`)?.value ?? '';
+  const pkgs = [...app.querySelectorAll('#detail .pkg-row')].map((row) => {
+    const g = (k) => row.querySelector(`[data-p="${k}"]`);
+    return {
+      label: g('label').value, qty: g('qty').value, unit: g('unit').value, preferred: g('pref').checked,
+      barcode: g('barcode').value, store: g('store').value, price: g('price').value,
+    };
+  });
+  return {
+    item: f('item'), type: f('type'), parent: f('parent'), q: f('q'), unit: f('unit'), stock: f('stock'),
+    bestBy: f('bestBy'), min: f('min'), convPer: f('convPer'), convUnit: f('convUnit'), notes: f('notes'), pkgs,
+  };
+}
+
+/* Recipes */
+
+function recipesHtml() {
+  const list = ui.doc.data.savedMeals.slice().sort((a, b) => byLabel(a.name || '', b.name || ''))
+    .map((m) => `<button type="button" data-act="selMeal" data-id="${esc(m.id)}" aria-current="${ui.selMeal === m.id}">${esc(m.name || '—')}<small>${esc(m.protein || '')}${m.favorite ? ' · ★' : ''}</small></button>`).join('');
+  const m = ui.doc.data.savedMeals.find((x) => x.id === ui.selMeal);
+  let detail = `<p class="muted">${esc(tx('noSelection'))}</p>`;
+  if (m) {
+    const checks = (field, types, selected) => {
+      const cands = typeNames(types);
+      const all = [...new Set([...cands, ...selected])];
+      return `<div class="checks">${all.map((n) => `<label><input type="checkbox" data-f="${field}" value="${esc(n)}" ${selected.includes(n) ? 'checked' : ''}> ${esc(n)}${cands.includes(n) ? '' : esc(tx('notInList'))}</label>`).join('')}</div>`;
+    };
+    const field = (key, input, cls = '') => `<label class="${cls}">${esc(tx(key))}${input}</label>`;
+    detail = `<h2 style="font-size:17px;margin:0 0 10px">${esc(m.name || '—')}</h2>
+      <div class="grid">
+        ${field('name', `<input data-f="name" value="${esc(m.name || '')}">`)}
+        ${field('protein', `<select data-f="protein">${selectOptions(typeNames(['Protein']), m.protein || '', true)}</select>`)}
+        ${field('carb', `<select data-f="carb">${selectOptions(typeNames(['Carb']), m.carb || '', true)}</select>`)}
+        ${field('style', `<select data-f="style">${selectOptions(typeNames(['Style']), m.style || '', true)}</select>`)}
+        ${field('servings', `<input data-f="servings" type="number" min="0" step="1" value="${esc(m.servings)}">`)}
+        ${field('defaultServings', `<input data-f="defaultServings" type="number" min="0" step="1" value="${esc(m.defaultServings ?? '')}">`)}
+        <label class="wide"><span><input type="checkbox" data-f="favorite" ${m.favorite ? 'checked' : ''}> ${esc(tx('favorite'))}</span></label>
+      </div>
+      <h3>${esc(tx('cold'))}</h3>${checks('cold', ['Cold Veggie', 'Hot and Cold Veggie'], m.cold)}
+      <h3>${esc(tx('hot'))}</h3>${checks('hot', ['Hot Veggie', 'Hot and Cold Veggie'], m.hot)}
+      <h3>${esc(tx('dressings'))}</h3>${checks('dressings', ['Dressing'], m.dressings)}
+      <div class="row"><button type="button" class="primary" data-act="saveMeal">${esc(tx('save'))}</button></div>`;
+  }
+  return `<div class="split"><div class="card"><div class="list">${list || `<p class="muted">—</p>`}</div></div>
+    <div class="card" id="detail">${detail}</div></div>`;
+}
+
+function readRecipeForm() {
+  const root = app.querySelector('#detail');
+  const f = (k) => root.querySelector(`[data-f="${k}"]`)?.value ?? '';
+  const checked = (k) => [...root.querySelectorAll(`input[data-f="${k}"]:checked`)].map((i) => i.value);
+  return {
+    name: f('name'), protein: f('protein'), carb: f('carb'), style: f('style'),
+    cold: checked('cold'), hot: checked('hot'), dressings: checked('dressings'),
+    servings: f('servings'), defaultServings: f('defaultServings'),
+    favorite: root.querySelector('[data-f="favorite"]').checked,
+  };
+}
+
+/* Essentials and extras */
+
+function essentialsHtml() {
+  const d = ui.doc.data;
+  const ess = d.weeklyEssentials.map((e) => `<tr data-ess-row="${esc(e.id)}">
+      <td>${esc(e.name)}</td>
+      <td><input type="number" min="0" step="any" data-ess="qty" value="${esc(e.qty)}" style="width:110px"></td>
+      <td><input type="checkbox" data-ess="needed" ${e.needed !== false ? 'checked' : ''} aria-label="${esc(tx('needed'))}"></td>
+      <td><button type="button" class="danger" data-act="delEss" data-id="${esc(e.id)}">${esc(tx('remove'))}</button></td></tr>`).join('');
+  const ext = d.extras.map((x) => `<tr data-ext-row="${esc(x.id)}">
+      <td><input data-ext="name" value="${esc(x.name)}"></td>
+      <td><input type="number" min="0" step="any" data-ext="qty" value="${esc(x.qty)}" style="width:110px"></td>
+      <td><input data-ext="unit" value="${esc(x.unit || '')}" style="width:120px"></td>
+      <td><button type="button" class="danger" data-act="delExtra" data-id="${esc(x.id)}">${esc(tx('remove'))}</button></td></tr>`).join('');
+  return `<datalist id="ingNames">${names().map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">${esc(tx('essentials'))}</h3>
+      <div style="overflow:auto"><table><thead><tr><th>${esc(tx('name'))}</th><th>${esc(tx('qty'))}</th><th>${esc(tx('needed'))}</th><th></th></tr></thead>
+      <tbody>${ess || `<tr><td colspan="4" class="muted">${esc(tx('none'))}</td></tr>`}</tbody></table></div>
+      <div class="addrow"><label>${esc(tx('name'))}<input id="essName" list="ingNames" style="min-width:220px"></label>
+        <button type="button" data-act="addEss">${esc(tx('addEssential'))}</button></div></div>
+    <div class="card"><h3 style="margin-top:0">${esc(tx('extras'))}</h3>
+      <div style="overflow:auto"><table><thead><tr><th>${esc(tx('extraName'))}</th><th>${esc(tx('qty'))}</th><th>${esc(tx('unit'))}</th><th></th></tr></thead>
+      <tbody>${ext || `<tr><td colspan="4" class="muted">${esc(tx('none'))}</td></tr>`}</tbody></table></div>
+      <div class="addrow"><label>${esc(tx('extraName'))}<input id="extName" style="min-width:200px"></label>
+        <label>${esc(tx('qty'))}<input id="extQty" type="number" min="0" step="any" style="width:110px"></label>
+        <label>${esc(tx('unit'))}<input id="extUnit" style="width:120px"></label>
+        <button type="button" data-act="addExtra">${esc(tx('addExtra'))}</button></div></div>`;
+}
+
+/* Week: view only */
+
+function weekHtml() {
+  const d = ui.doc.data;
+  const mx = d.matrix || {};
+  const rows = DAYS.map((day) => `<tr><td>${esc(day)}</td>${SLOTS.map((s) => `<td>${mx[day]?.[s] ? '✓' : ''}</td>`).join('')}</tr>`).join('');
+  const meals = d.currentMealPlan.map((m) => {
+    const title = m.name || [m.protein, m.carb, m.style].filter(Boolean).join(' · ') || '—';
+    return `<li>${esc(title)} · ${esc(tx('servings'))} ${esc(m.servings)}${m.cooked ? ' ✓' : ''}</li>`;
+  }).join('');
+  return `<div class="card"><p class="muted" style="margin-top:0">${esc(tx('weekReadOnly'))}</p>
+    <h3>${esc(tx('matrix'))}</h3><div style="overflow:auto"><table><thead><tr><th></th>${SLOTS.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h3>${esc(tx('planList'))}</h3><ul>${meals || `<li class="muted">${esc(tx('none'))}</li>`}</ul>
+    <p class="muted">${esc(tx('wasteCount'))}: ${d.waste?.length || 0}. ${esc(tx('viewOnlyNote'))}</p></div>`;
+}
+
+/* ---------- actions ---------- */
+
+function edited() { ui.dirty = true; }
+
+function saveIngFromForm() {
+  const id = ui.sel === 'new' ? null : ui.sel;
+  const res = saveIngredient(ui.doc, readIngForm(), id);
+  if (!res.ok) { ui.notice = tx('err_' + res.error, { name: res.name || '' }); return; }
+  ui.sel = res.id;
+  edited();
+  ui.notice = tx('saved');
+}
+
+function deleteIngFromForm(id) {
+  const x = ui.doc.data.ingredients.find((i) => i.id === id);
+  if (!x) return;
+  const uses = ingredientUses(ui.doc, id);
+  if (!window.confirm(tx('confirmDelete', { name: x.item, refs: uses ? tx('refs', { n: uses }) : '' }))) return;
+  removeIngredientById(ui.doc, id);
+  ui.sel = null;
+  edited();
+  ui.notice = tx('deleted');
+}
+
+function addPkgRow() {
+  document.getElementById('pkgBody').insertAdjacentHTML('beforeend', pkgRowHtml({ qty: 1 }));
+}
+
+function saveMealFromForm() {
+  const ok = saveRecipe(ui.doc, ui.selMeal, readRecipeForm());
+  if (ok) { edited(); ui.notice = tx('saved'); }
+}
+
+function addEssFromForm() {
+  const res = addEssentialByName(ui.doc, app.querySelector('#essName').value);
+  if (res.status === 'empty') ui.notice = tx('err_empty');
+  else if (res.status === 'exists') ui.notice = tx('essExists');
+  else { edited(); ui.notice = tx('saved'); }
+}
+
+function addExtraFromForm() {
+  const x = addExtra(ui.doc, {
+    name: app.querySelector('#extName').value, qty: app.querySelector('#extQty').value,
+    unit: app.querySelector('#extUnit').value,
+  });
+  if (!x) ui.notice = tx('err_empty');
+  else { edited(); ui.notice = tx('saved'); }
+}
+
+function openFile(file) {
+  if (!file) return;
+  if (ui.doc && ui.dirty && !window.confirm(tx('confirmReplace'))) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const res = readBackupText(String(reader.result));
+    if (!res.ok) {
+      ui.notice = tx('reason_' + res.reason);   // the open file, if any, is kept
+    } else {
+      ui.doc = res.doc;
+      ui.baseline = structuredClone(res.doc);
+      ui.file = file.name;
+      ui.converted = res.converted;
+      ui.dirty = false;
+      ui.sel = null;
+      ui.selMeal = null;
+      ui.notice = tx('opened', { file: file.name });
+    }
+    render();
+  };
+  reader.readAsText(file);
+  fileInput.value = '';
+}
+
+function openHelp() {
+  dlg.innerHTML = `<h2>${esc(tx('help'))}</h2><p>${esc(tx('helpText'))}</p><p class="muted">${esc(tx('helpPrivacy'))}</p>
+    <div class="row"><button type="button" data-act="closeDlg">${esc(tx('close'))}</button></div>`;
+  dlg.showModal();
+}
+
+function openExport() {
+  const problems = validateDoc(ui.doc);
+  const blocked = isBlocked(problems);
+  const { changes, counts } = changeSummary(ui.baseline, ui.doc);
+  const line = (key, c) => `<tr><td>${esc(tx(key))}</td><td>${c.added}</td><td>${c.changed}</td><td>${c.removed}</td></tr>`;
+  dlg.innerHTML = `<h2>${esc(tx('exportTitle'))}</h2>
+    <p class="muted">${esc(tx('changes'))}</p>
+    <table><thead><tr><th></th><th>${esc(tx('added'))}</th><th>${esc(tx('changed'))}</th><th>${esc(tx('removed'))}</th></tr></thead><tbody>
+      ${line('section_ingredients', changes.ingredients)}${line('section_recipes', changes.saved)}
+      ${line('section_plan', changes.plan)}${line('section_essentials', changes.essentials)}
+      <tr><td>${esc(tx('section_stock'))}</td><td colspan="3">${changes.pantry.changed}</td></tr></tbody></table>
+    <p class="muted">${esc(tx('section_ingredients'))}: ${counts.ingredients} · ${esc(tx('section_recipes'))}: ${counts.recipes} · ${esc(tx('section_plan'))}: ${counts.meals} · ${esc(tx('section_essentials'))}: ${counts.essentials}</p>
+    ${problemsHtml(problems) || `<p>${esc(tx('noProblems'))}</p>`}
+    <div class="row">
+      <button type="button" data-act="closeDlg">${esc(tx('close'))}</button>
+      <button type="button" class="primary" data-act="download" ${blocked ? 'disabled' : ''}>${esc(tx('download'))}</button>
+    </div>`;
+  dlg.showModal();
+}
+
+function download() {
+  if (isBlocked(validateDoc(ui.doc))) return;
+  const out = exportDoc(ui.doc);
+  const blob = new Blob([JSON.stringify(out, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('download', exportFileName());
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ui.dirty = false;
+  dlg.close();
+  ui.notice = tx('ready');
+  render();
+}
+
+/* ---------- events ---------- */
+
+function onClick(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const id = el.dataset.id;
+  switch (el.dataset.act) {
+    case 'lang': ui.lang = ui.lang === 'en' ? 'es' : 'en'; break;
+    case 'help': openHelp(); return;
+    case 'export': openExport(); return;
+    case 'download': download(); return;
+    case 'closeDlg': dlg.close(); return;
+    case 'tab': ui.tab = id; break;
+    case 'selIng': ui.sel = id; break;
+    case 'newIng': ui.sel = 'new'; break;
+    case 'cancelIng': ui.sel = null; break;
+    case 'saveIng': saveIngFromForm(); break;
+    case 'delIng': deleteIngFromForm(id); break;
+    case 'addPkg': addPkgRow(); return;
+    case 'delPkg': el.closest('tr').remove(); return;
+    case 'selMeal': ui.selMeal = id; break;
+    case 'saveMeal': saveMealFromForm(); break;
+    case 'delEss': if (removeEssentialById(ui.doc, id)) edited(); break;
+    case 'addEss': addEssFromForm(); break;
+    case 'addExtra': addExtraFromForm(); break;
+    case 'delExtra': if (removeExtra(ui.doc, id)) edited(); break;
+    default: return;
+  }
+  render();
+}
+
+function onChange(e) {
+  const t = e.target;
+  const essRow = t.closest('[data-ess-row]');
+  if (essRow) {
+    const ok = saveEssential(ui.doc, essRow.dataset.essRow, {
+      qty: essRow.querySelector('[data-ess="qty"]').value,
+      needed: essRow.querySelector('[data-ess="needed"]').checked,
+    });
+    if (ok) edited();
+    render();
+    return;
+  }
+  const extRow = t.closest('[data-ext-row]');
+  if (extRow) {
+    const g = (k) => extRow.querySelector(`[data-ext="${k}"]`).value;
+    if (saveExtra(ui.doc, extRow.dataset.extRow, { name: g('name'), qty: g('qty'), unit: g('unit') })) edited();
+    else ui.notice = tx('err_empty');
+    render();
+  }
+}
+
+function onInput(e) {
+  if (e.target.id !== 'filter') return;
+  ui.filter = e.target.value;
+  const list = document.getElementById('ingList');
+  if (list) list.innerHTML = ingListHtml();
+}
+
+document.addEventListener('click', onClick);
+app.addEventListener('change', onChange);
+app.addEventListener('input', onInput);
+fileInput.addEventListener('change', () => openFile(fileInput.files[0]));
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer?.files?.[0]); });
+window.addEventListener('beforeunload', (e) => {
+  if (!ui.dirty) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+render();
+
+</script>
+</body>
+</html>
